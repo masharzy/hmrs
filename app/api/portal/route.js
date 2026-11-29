@@ -974,7 +974,7 @@ export async function POST(req) {
       const days=leaveDayCount(startDate,endDate),year=Number(startDate.slice(0,4));
       const type=cleanText(body.type,20),reason=cleanText(body.reason,500);
       if(!days||Number(endDate.slice(0,4))!==year||!Number.isInteger(year)||year<2020||year>2100)
-        return fail("একই বছরের মধ্যে সঠিক ছুটির তারিখ দিন (একবারে সর্বোচ্চ ৯০ দিন)");
+        return fail("একই বছরের মধ্যে সঠিক ছুটির তারিখ দিন (একই ক্যালেন্ডার বছরের মধ্যে)");
       if(!["casual","sick","earned","unpaid"].includes(type)||!reason)return fail("ছুটির ধরন ও কারণ লিখুন");
       const ref=store.collection("staffLeaveRequests").doc(),now=iso();
       const result=await store.runTransaction(async tx=>{
@@ -1000,7 +1000,7 @@ export async function POST(req) {
       if(!user.exists||user.data()?.active!==true||!["teacher","class_teacher"].includes(user.data()?.role))
         return fail("সক্রিয় শিক্ষক অ্যাকাউন্ট পাওয়া যায়নি",404);
       const approved=await store.collection("staffLeaveRequests").where("uid","==",uid).limit(700).get();
-      const used=approved.docs.map(d=>d.data()).filter(item=>item.year===year&&item.status==="approved")
+      const used=approved.docs.map(d=>d.data()).filter(item=>item.year===year&&item.status==="approved"&&item.type!=="unpaid")
         .reduce((sum,item)=>sum+Number(item.days||0),0);
       if(entitlementDays<used)return fail("বরাদ্দ ব্যবহৃত ছুটির দিনের চেয়ে কম হতে পারবে না",409);
       const ref=store.collection("staffLeaveBalances").doc(year+"_"+uid),now=iso();
@@ -1017,7 +1017,7 @@ export async function POST(req) {
         if(!snap.exists)return {ok:false,status:404,error:"ছুটির আবেদন পাওয়া যায়নি"};
         const item=snap.data();
         if(item.status!=="pending")return {ok:false,status:409,error:"এই আবেদন ইতিমধ্যে নিষ্পত্তি হয়েছে"};
-        if(status==="approved"){
+        if(status==="approved"&&item.type!=="unpaid"){
           const balanceRef=store.collection("staffLeaveBalances").doc(item.year+"_"+item.uid);
           const [balanceSnap,allRequests]=await Promise.all([
             tx.get(balanceRef),tx.get(store.collection("staffLeaveRequests").where("uid","==",item.uid).limit(700))
