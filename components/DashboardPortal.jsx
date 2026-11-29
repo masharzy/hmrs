@@ -609,7 +609,7 @@ export default function DashboardPortal() {
          <p className="muted text-sm mb-1">প্রধান শিক্ষক বিদ্যালয়ে অবস্থান করে নিচের বাটনে চাপুন। বর্তমান GPS স্থানটি বিদ্যালয়ের কেন্দ্র হিসেবে সংরক্ষিত হবে। এরপর নির্ধারিত ব্যাসার্ধের বাইরে থেকে আগমন/প্রস্থান হাজিরা গ্রহণ করা হবে না।</p>
          <button type="button" className="btn justify-self-start" onClick={()=>{if(!navigator.geolocation){setError("এই ডিভাইসে GPS পাওয়া যাচ্ছে না।");return;}setError("");navigator.geolocation.getCurrentPosition(pos=>setStaffGeofenceForm(old=>({...old,latitude:String(pos.coords.latitude.toFixed(6)),longitude:String(pos.coords.longitude.toFixed(6))})),()=>setError("বিদ্যালয়ের GPS অবস্থান পাওয়া যায়নি। Location চালু করে আবার চেষ্টা করুন।"),{enableHighAccuracy:true,timeout:20000,maximumAge:0});}}><MapPin size={15}/> বর্তমান অবস্থানকে বিদ্যালয়ের কেন্দ্র করুন</button>
          <div className="form-grid">
-          <Field label="Latitude"><Input value={staffGeofenceForm.latitude} onChange={setStaffGeofenceForm.latitude}/></Field>
+          <Field label="Latitude"><Input value={staffGeofenceForm.latitude} onChange={v=>setStaffGeofenceForm(old=>({...old,latitude:v}))}/></Field>
           <Field label="Longitude"><Input value={staffGeofenceForm.longitude} onChange={setStaffGeofenceForm.longitude}/></Field>
           <Field label="হাজিরার ব্যাসার্ধ (মিটার)"><Input type="number" value={staffGeofenceForm.radiusMeters} onChange={v=>setStaffGeofenceForm(old=>({...old,radiusMeters:v}))} min="50" max="1000"/></Field>
          </div>
