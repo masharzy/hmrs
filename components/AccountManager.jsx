@@ -82,7 +82,7 @@ export default function AccountManager({actor,request,mutate,working,error}){
  async function uploadPhoto(file){
   if(!file)return;
   setLocalError("");
-  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>3*1024*1024){setLocalError("Choose a JPG, PNG or WebP photo up to 3 MB");return}
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>3*1024*1024){setLocalError("JPG, PNG অথবা WebP ছবি দিন (সর্বোচ্চ ৩ MB)");return}
   setPhotoBusy(true);
   try{
    const body=new FormData();body.append("file",file);
@@ -156,7 +156,7 @@ export default function AccountManager({actor,request,mutate,working,error}){
      <div className="form-grid">
       <label className="field">Teacher Name<input value={values.name} onChange={e=>changed("name",e.target.value)} required maxLength={120}/></label>
       <label className="field">Login Phone<input type="tel" value={values.phone} onChange={e=>changed("phone",e.target.value)} required/></label>
-       <div className="field record-wide hmrs-photo-field"><span>Teacher Photo (shown on the home page)</span>
+       <div className="field record-wide hmrs-photo-field"><span>Staff Photo (shown on the home page)</span>
         <div className="hmrs-photo-field-row">
          {values.photoUrl?<img className="hmrs-photo-preview" src={values.photoUrl} alt="Teacher photo preview" onError={e=>{e.currentTarget.style.visibility="hidden"}}/>:<span className="hmrs-photo-preview is-empty"><UserRound size={30}/></span>}
          <div className="hmrs-photo-field-actions">
@@ -167,7 +167,7 @@ export default function AccountManager({actor,request,mutate,working,error}){
         </div>
         <small className="muted">JPG, PNG or WebP, up to 3 MB. Click Save to publish it on the home page.</small>
        </div>
-       <label className="field record-wide">Or photo HTTPS link<input type="url" value={values.photoUrl} onChange={e=>changed("photoUrl",e.target.value)} placeholder="https://..."/></label>
+       
      </div>
      <Choices label="কর্মীর ভূমিকা" kind="roles" description="প্রশাসনিক ভূমিকা আলাদা অ্যাকাউন্ট হিসেবে তৈরি করুন।"
       options={[{value:"teacher",label:"বিষয় শিক্ষক",description:"নির্ধারিত বিষয় পড়াবেন"},
