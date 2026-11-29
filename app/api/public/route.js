@@ -11,7 +11,7 @@ export async function GET() {
       db().collection("notices").orderBy("createdAt", "desc").limit(100).get(),
       db().collection("settings").doc("school").get(),
       db().collection("routines").orderBy("updatedAt", "desc").limit(30).get(),
-      db().collection("users").where("role", "in", ["teacher", "class_teacher"]).limit(150).get()
+      db().collection("users").where("role", "in", ["principal", "assistant_principal", "staff_manager", "teacher", "class_teacher"]).limit(150).get()
     ]);
     const notices = noticeResult.status === "fulfilled"
       ? noticeResult.value.docs.map(d => ({ id: d.id, ...d.data() })).filter(n => n.published)
