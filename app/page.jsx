@@ -37,7 +37,7 @@ export default function Home(){
     <span className="hmrs-home-pill">আমাদের ডিজিটাল বিদ্যালয়ে স্বাগতম</span>
     <h1 className="hmrs-home-title">শিখব আনন্দে,<br/><span>এগিয়ে যাব একসাথে।</span></h1>
     <HomeSchoolDescription/>
-    <Link className="hmrs-home-notice-button" href="#notices"><Bell size={18}/> বিদ্যালয়ের নোটিশ দেখুন <ArrowRight size={17}/></Link>
+    <Link className="hmrs-home-notice-button" href="/notices"><Bell size={18}/> বিদ্যালয়ের নোটিশ দেখুন <ArrowRight size={17}/></Link>
     <div className="hmrs-home-actions"><Link className="btn hmrs-home-primary" href="/admission">ভর্তির আবেদন করুন <ArrowRight size={18}/></Link><Link className="btn hmrs-home-secondary" href="#services"><BookOpenCheck size={17}/> সকল সেবা দেখুন</Link></div>
     <div className="hmrs-home-highlights">
      <span><i style={{background:"#2549e8"}}><ShieldCheck size={18}/></i> নিরাপদ তথ্যব্যবস্থা</span>

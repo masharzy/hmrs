@@ -25,12 +25,14 @@ import { normalizePhone, normalizePin, makePinCredential, verifyPin } from "../.
 import { registerPhoneCredential } from "../../../lib/phone-accounts";
 import {studentPhoneOwners,addStudentPhoneOwner,removeStudentPhoneOwner} from "../../../lib/student-phone-sharing.js";
 import { cleanAssignedClasses, cleanTeachingSubjects } from "../../../lib/teacher-subjects";
+import { leaveDayCount, normalizeStaffLocation } from "../../../lib/staff-workflow.js";
 import { teacherAssignments, canManageSubject, canManageHomeroom, canViewGrade, studentVisibleForTeaching } from "../../../lib/staff-permissions.js";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const iso = () => new Date().toISOString();
+const dhakaDate = () => new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Dhaka",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const allowedStaff = ["teacher", "class_teacher", "principal", "assistant_principal"];
 const asDocs = snap => snap.docs.map(d => { const { section, editTokenHash, studentPinCredential, ...data } = d.data(); return { id: d.id, ...data, ...(studentPinCredential ? { pinConfigured: !!studentPinCredential.hash } : {}) }; });
 const visible = (actor, item) => canAccessClass(actor, item.grade);
@@ -944,6 +946,107 @@ export async function POST(req) {
       if (snap.data().status !== "pending") return fail("ইতিমধ্যে নিষ্পত্তি হয়েছে");
       await ref.update({ status: "rejected", reviewedBy: actor.uid, reviewedAt: iso() });
       await audit(actor, action, ref.id); return json({ ok: true });
+    }
+    if(action==="staff.attendance.clockIn"||action==="staff.attendance.clockOut"){
+      needRole(actor,["teacher","class_teacher"]);
+      const location=normalizeStaffLocation(body.location);
+      if(!location)return fail("লোকেশন চালু করুন এবং নির্ভুল GPS অবস্থান দিন (সর্বোচ্চ ২০০ মিটার ত্রুটি গ্রহণযোগ্য)");
+      const date=dhakaDate(),key=date+"_"+actor.uid,ref=store.collection("staffAttendance").doc(key),now=iso();
+      const result=await store.runTransaction(async tx=>{
+        const snap=await tx.get(ref),old=snap.data()||{};
+        if(action.endsWith("clockIn")){
+          if(old.clockInAt)return {ok:false,status:409,error:"আজকের আগমনের সময় ইতিমধ্যে দেওয়া হয়েছে"};
+          tx.set(ref,{uid:actor.uid,staffName:cleanText(actor.name,120),role:actor.role,date,
+            clockInAt:now,clockInLocation:location,updatedAt:now},{merge:true});
+        }else{
+          if(!old.clockInAt)return {ok:false,status:409,error:"আগে আগমনের সময় দিতে হবে"};
+          if(old.clockOutAt)return {ok:false,status:409,error:"আজকের প্রস্থানের সময় ইতিমধ্যে দেওয়া হয়েছে"};
+          tx.update(ref,{clockOutAt:now,clockOutLocation:location,updatedAt:now});
+        }
+        return {ok:true};
+      });
+      if(!result.ok)return fail(result.error,result.status);
+      await audit(actor,action,key);return json({ok:true,date});
+    }
+    if(action==="staff.leave.request"){
+      needRole(actor,["teacher","class_teacher"]);
+      const startDate=cleanText(body.startDate,10),endDate=cleanText(body.endDate,10);
+      const days=leaveDayCount(startDate,endDate),year=Number(startDate.slice(0,4));
+      const type=cleanText(body.type,20),reason=cleanText(body.reason,500);
+      if(!days||Number(endDate.slice(0,4))!==year||!Number.isInteger(year)||year<2020||year>2100)
+        return fail("একই বছরের মধ্যে সঠিক ছুটির তারিখ দিন (একই ক্যালেন্ডার বছরের মধ্যে)");
+      if(!["casual","sick","earned","unpaid"].includes(type)||!reason)return fail("ছুটির ধরন ও কারণ লিখুন");
+      const ref=store.collection("staffLeaveRequests").doc(),now=iso();
+      const result=await store.runTransaction(async tx=>{
+        const existing=await tx.get(store.collection("staffLeaveRequests").where("uid","==",actor.uid).limit(250));
+        const overlap=existing.docs.some(doc=>{
+          const item=doc.data();
+          return ["pending","approved"].includes(item.status)&&item.startDate<=endDate&&item.endDate>=startDate;
+        });
+        if(overlap)return {ok:false,status:409,error:"এই সময়ের সঙ্গে মিলে যায় এমন একটি আবেদন আগে থেকেই আছে"};
+        tx.create(ref,{uid:actor.uid,staffName:cleanText(actor.name,120),role:actor.role,year,startDate,endDate,days,type,reason,
+          status:"pending",createdAt:now,updatedAt:now});
+        return {ok:true};
+      });
+      if(!result.ok)return fail(result.error,result.status);
+      await audit(actor,action,ref.id);return json({ok:true,id:ref.id,days});
+    }
+    if(action==="staff.leave.balance.set"){
+      needRole(actor,["principal","assistant_principal"]);
+      const uid=cleanText(body.uid,128),year=Number(body.year),entitlementDays=Number(body.entitlementDays);
+      if(!uid||uid.includes("/")||!Number.isInteger(year)||year<2020||year>2100||
+         !Number.isInteger(entitlementDays)||entitlementDays<0||entitlementDays>365)return fail("শিক্ষক, বছর ও ০–৩৬৫ দিনের বরাদ্দ যাচাই করুন");
+      const user=await store.collection("users").doc(uid).get();
+      if(!user.exists||user.data()?.active!==true||!["teacher","class_teacher"].includes(user.data()?.role))
+        return fail("সক্রিয় শিক্ষক অ্যাকাউন্ট পাওয়া যায়নি",404);
+      const approved=await store.collection("staffLeaveRequests").where("uid","==",uid).limit(700).get();
+      const used=approved.docs.map(d=>d.data()).filter(item=>item.year===year&&item.status==="approved"&&item.type!=="unpaid")
+        .reduce((sum,item)=>sum+Number(item.days||0),0);
+      if(entitlementDays<used)return fail("বরাদ্দ ব্যবহৃত ছুটির দিনের চেয়ে কম হতে পারবে না",409);
+      const ref=store.collection("staffLeaveBalances").doc(year+"_"+uid),now=iso();
+      await ref.set({uid,staffName:cleanText(user.data()?.name,120),year,entitlementDays,updatedAt:now,updatedBy:actor.uid},{merge:true});
+      await audit(actor,action,uid+"_"+year);return json({ok:true});
+    }
+    if(action==="staff.leave.review"){
+      needRole(actor,["principal","assistant_principal"]);
+      const id=cleanText(body.id,140),status=body.status;
+      if(!id||id.includes("/")||!["approved","rejected"].includes(status))return fail("আবেদন ও সিদ্ধান্ত সঠিকভাবে নির্বাচন করুন");
+      const ref=store.collection("staffLeaveRequests").doc(id),now=iso();
+      const result=await store.runTransaction(async tx=>{
+        const snap=await tx.get(ref);
+        if(!snap.exists)return {ok:false,status:404,error:"ছুটির আবেদন পাওয়া যায়নি"};
+        const item=snap.data();
+        if(item.status!=="pending")return {ok:false,status:409,error:"এই আবেদন ইতিমধ্যে নিষ্পত্তি হয়েছে"};
+        if(status==="approved"&&item.type!=="unpaid"){
+          const balanceRef=store.collection("staffLeaveBalances").doc(item.year+"_"+item.uid);
+          const [balanceSnap,allRequests]=await Promise.all([
+            tx.get(balanceRef),tx.get(store.collection("staffLeaveRequests").where("uid","==",item.uid).limit(700))
+          ]);
+          if(!balanceSnap.exists)return {ok:false,status:409,error:"আগে এই শিক্ষকের বার্ষিক ছুটির বরাদ্দ নির্ধারণ করুন"};
+          const used=allRequests.docs.map(d=>d.data()).filter(row=>row.year===item.year&&row.status==="approved"&&row.type!=="unpaid")
+            .reduce((sum,row)=>sum+Number(row.days||0),0);
+          const quota=Number(balanceSnap.data()?.entitlementDays||0);
+          if(used+Number(item.days||0)>quota)return {ok:false,status:409,error:"এই অনুমোদনে শিক্ষকের বরাদ্দের চেয়ে বেশি ছুটি হয়ে যাবে"};
+        }
+        tx.update(ref,{status,reviewedAt:now,reviewedBy:actor.uid,updatedAt:now});
+        return {ok:true};
+      });
+      if(!result.ok)return fail(result.error,result.status);
+      await audit(actor,action,id);return json({ok:true});
+    }
+    if(action==="staff.leave.cancel"){
+      needRole(actor,["teacher","class_teacher"]);
+      const id=cleanText(body.id,140);
+      if(!id||id.includes("/"))return fail("আবেদন নির্বাচন করুন");
+      const ref=store.collection("staffLeaveRequests").doc(id);
+      const result=await store.runTransaction(async tx=>{
+        const snap=await tx.get(ref);
+        if(!snap.exists||snap.data()?.uid!==actor.uid)return {ok:false,status:404,error:"নিজের আবেদনটি পাওয়া যায়নি"};
+        if(snap.data()?.status!=="pending")return {ok:false,status:409,error:"শুধু অপেক্ষমাণ আবেদন বাতিল করা যাবে"};
+        tx.update(ref,{status:"cancelled",updatedAt:iso(),cancelledAt:iso()});return {ok:true};
+      });
+      if(!result.ok)return fail(result.error,result.status);
+      await audit(actor,action,id);return json({ok:true});
     }
     if (action === "attendance.set") {
       needRole(actor, allowedStaff);

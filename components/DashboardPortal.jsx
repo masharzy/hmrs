@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
-import { ArrowUpCircle, Bell, BookOpen, CalendarCheck2, ClipboardCheck, CreditCard, FilePenLine, FileText, GraduationCap, LayoutDashboard, LogOut, MessageCircle, Printer, RefreshCw, School, Settings, ShieldCheck, Users, Wallet, Check, X, Plus, Send, Search, UserPlus, LockKeyhole, Pencil, Trash2, Menu, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
+import { ArrowUpCircle, Bell, BookOpen, CalendarCheck2, CalendarDays, ClipboardCheck, CreditCard, FilePenLine, FileText, GraduationCap, LayoutDashboard, LogOut, MessageCircle, Printer, RefreshCw, School, Settings, ShieldCheck, Users, Wallet, Check, X, Plus, Send, Search, UserPlus, LockKeyhole, Pencil, Trash2, Menu, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
 import { firebaseAuth } from "../lib/firebase-client";
 import { evaluateTranscript, getSubjects,FOURTH_SUBJECT_OPTIONS,fourthSubjectSelection,selectedFourthSubject } from "../lib/academic";
 import dynamic from "next/dynamic";
@@ -23,6 +23,8 @@ const AccountPinReset=dynamic(()=>import("./AccountPinReset"),{ssr:false});
 const GuardianRequestManager=dynamic(()=>import("./GuardianRequestManager"),{ssr:false});
 
 import { Pager, PrincipalRecordEditor, DeleteStudentModal } from "./PrincipalRecordEditor";
+const StaffAttendance=dynamic(()=>import("./StaffAttendance"),{ssr:false});
+const StaffLeave=dynamic(()=>import("./StaffLeave"),{ssr:false});
 import { toBanglaDigits, toAsciiDigits, gradeLabel } from "../lib/bangla-numbers";
 import {enNumber,enGrade,enStream,enSubject,enPart} from "../lib/result-english.js";
 const formatClassEnglish=(grade,group)=>enGrade(grade)+(group?" · "+enStream(group):"");
@@ -38,18 +40,18 @@ const ExamCreateModal=dynamic(()=>import("./ExamCreateModal"),{ssr:false});
 const ResultPublishControls=dynamic(()=>import("./ResultPublishControls"),{ssr:false});
 
 // Parameter-scoped keys keep attendance dates and exam results separate.
-const routeKey=(section,date,examId)=>section==="attendance"?"attendance:"+date:section;
+const routeKey=(section,date,examId)=>["attendance","staff-attendance","staff-leave"].includes(section)?section+":"+date:section;
 const today = () => new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Dhaka",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const roleNames={principal:"প্রধান শিক্ষক",assistant_principal:"সহকারী প্রধান শিক্ষক",staff_manager:"স্টাফ ম্যানেজার",class_teacher:"শ্রেণি শিক্ষক",teacher:"বিষয় শিক্ষক",student:"শিক্ষার্থী",guardian:"অভিভাবক"};
 const statusNames={present:"Present",absent:"Absent",left_early:"Left Early"};
 const roles={
  student: [["overview","My Dashboard",LayoutDashboard],["records","Attendance & Dues",CalendarCheck2],["results","Results & Marksheet",GraduationCap],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
  guardian: [["overview","সন্তানের তথ্য",LayoutDashboard],["records","হাজিরা ও বকেয়া",CalendarCheck2],["results","ফলাফল ও মার্কশিট",GraduationCap],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
- teacher: [["overview","Overview",LayoutDashboard],["students","Student",Users],["attendance","Attendance",CalendarCheck2],["exams","Exams",GraduationCap],["marks","Marks",FilePenLine],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
- class_teacher: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["exams","Exams",GraduationCap],["marks","Marks",FilePenLine],["finance","Class Accounts",Wallet],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
- assistant_principal: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["exams","Exams",GraduationCap],["marks","Marks",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts & PIN Reset",ShieldCheck],["security","Login Security",LockKeyhole],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
+ teacher: [["overview","Overview",LayoutDashboard],["students","Student",Users],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির আবেদন ও হিসাব",CalendarDays],["exams","Exams",GraduationCap],["marks","Marks",FilePenLine],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
+ class_teacher: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির আবেদন ও হিসাব",CalendarDays],["exams","Exams",GraduationCap],["marks","Marks",FilePenLine],["finance","Class Accounts",Wallet],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
+ assistant_principal: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির হিসাব",CalendarDays],["exams","Exams",GraduationCap],["marks","Marks",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts & PIN Reset",ShieldCheck],["security","Login Security",LockKeyhole],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
  staff_manager: [["overview","Overview",LayoutDashboard],["admissions","ভর্তি অনুমোদন",ClipboardCheck],["accounts","PIN Reset",ShieldCheck],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
- principal: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["exams","Exams",GraduationCap],["marks","Marks",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts",ShieldCheck],["security","Login Security",LockKeyhole],["settings","Website Settings",Settings],["profile","নিজের PIN পরিবর্তন",LockKeyhole]]
+ principal: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির হিসাব",CalendarDays],["exams","Exams",GraduationCap],["marks","Marks",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts",ShieldCheck],["security","Login Security",LockKeyhole],["settings","Website Settings",Settings],["profile","নিজের PIN পরিবর্তন",LockKeyhole]]
 };
 const Field=({label,children})=><label className="field">{label}{children}</label>;
 const Input=({value,onChange,placeholder="",type="text",min,step,required=true,...rest})=><input type={type==="number"?"text":type} inputMode={type==="number"?"decimal":undefined} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} min={min} step={step} required={required} {...rest}/>;
@@ -76,7 +78,7 @@ export default function DashboardPortal() {
  const [studentGrade,setStudentGrade]=useState(""),[studentGroup,setStudentGroup]=useState(""),[promoting,setPromoting]=useState(null);
  const [attendanceGrade,setAttendanceGrade]=useState(""),[attendanceGroup,setAttendanceGroup]=useState("");
  const [admissionGrade,setAdmissionGrade]=useState(""),[admissionGroup,setAdmissionGroup]=useState("");
- const [data,setData]=useState({students:[],admissions:[],attendance:[],exams:[],marks:[],ledger:[],notices:[],routines:[],users:[],settings:{}});
+ const [data,setData]=useState({students:[],admissions:[],attendance:[],exams:[],marks:[],ledger:[],notices:[],routines:[],users:[],staffAttendance:[],staffUsers:[],staffLeaveRequests:[],staffLeaveBalances:[],settings:{}});
  const [busy,setBusy]=useState(true),[working,setWorking]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState("");
  const [date,setDate]=useState(today()),[query,setQuery]=useState(""),[selectedStudent,setSelectedStudent]=useState(""),[examId,setExamId]=useState("");
  const [markSubject,setMarkSubject]=useState(""),[markScores,setMarkScores]=useState({});
@@ -146,7 +148,7 @@ export default function DashboardPortal() {
    if(activeUid.current&&activeUid.current!==user.uid){
     activeRouteRequest.current?.abort();routeCache.current.clear();loadedRoutes.current.clear();
     ++loadSequence.current;setActor(null);setProfile(null);setBusy(true);
-    setData({students:[],admissions:[],attendance:[],exams:[],marks:[],ledger:[],notices:[],routines:[],users:[],settings:{}});
+    setData({students:[],admissions:[],attendance:[],exams:[],marks:[],ledger:[],notices:[],routines:[],users:[],staffAttendance:[],staffUsers:[],staffLeaveRequests:[],staffLeaveBalances:[],settings:{}});
    }
    if(activeUid.current===user.uid&&routeCache.current.has(routeKey(tab,date,examId)))return;
    activeUid.current=user.uid;
@@ -483,6 +485,8 @@ export default function DashboardPortal() {
         </div>
         <Pager total={filteredAdmissions.length} page={admissionsCurrentPage} size={20} onChange={setAdmissionsPage}/>
        </>}
+       {tab==="staff-attendance"&&<StaffAttendance actor={actor} records={data.staffAttendance||[]} staffUsers={data.staffUsers||[]} working={working} mutate={mutate}/>}
+       {tab==="staff-leave"&&<StaffLeave actor={actor} requests={data.staffLeaveRequests||[]} balances={data.staffLeaveBalances||[]} staffUsers={data.staffUsers||[]} working={working} mutate={mutate}/>}
        {tab==="attendance"&&<>
         <div className="dashboard-toolbar"><h2 className="section-title">শ্রেণিভিত্তিক হাজিরা</h2><label className="field">তারিখ <Input type="date" value={date} onChange={changeDate}/></label></div>
         <div className="form-grid">
