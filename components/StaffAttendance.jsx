@@ -6,7 +6,7 @@ const today=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Dhaka",year:"num
 const clockTime=value=>value?new Date(value).toLocaleTimeString("bn-BD",{timeZone:"Asia/Dhaka",hour:"numeric",minute:"2-digit",second:"2-digit"}):"—";
 const dateLabel=value=>value?new Date(value+"T00:00:00+06:00").toLocaleDateString("bn-BD",{timeZone:"Asia/Dhaka",day:"numeric",month:"long",year:"numeric"}):"";
 
-export default function StaffAttendance({actor,records=[],staffUsers=[],working,mutate}){
+export default function StaffAttendance({actor,records=[],staffUsers=[],geofence={enabled:false},working,mutate}){
  const [locating,setLocating]=useState(false),[message,setMessage]=useState("");
  const manager=["principal","assistant_principal"].includes(actor?.role);
  const currentDate=today();
@@ -35,6 +35,7 @@ export default function StaffAttendance({actor,records=[],staffUsers=[],working,
    <span className="chip"><CalendarClock size={15}/> বাংলাদেশ সময়</span>
   </header>
   {!manager&&<section className="panel p-5 grid gap-4">
+   <div className={"alert "+(geofence.enabled?"":"warning")}>{geofence.enabled?("বিদ্যালয়ের GPS সীমানা সক্রিয় · অনুমোদিত ব্যাসার্ধ "+geofence.radiusMeters+" মিটার। অবস্থান শুধু হাজিরা দেওয়ার সময় নেওয়া হয়।"):"বিদ্যালয়ের GPS সীমানা এখনো নির্ধারণ করা হয়নি। প্রধান শিক্ষককে সেটিংসে এটি নির্ধারণ করতে হবে।"}</div>
    <div className="flex flex-wrap items-center justify-between gap-3"><div><b>আজকের হাজিরা</b><p className="muted text-sm mb-0">প্রতিবার সময় দেওয়ার সময় ডিভাইসের GPS লোকেশন লাগবে।</p></div>
     <span className={"chip "+(ownRecord?.clockOutAt?"green":ownRecord?.clockInAt?"":"red")}>{ownRecord?.clockOutAt?"দিন সম্পন্ন":ownRecord?.clockInAt?"আগমন সম্পন্ন":"হাজিরা দেওয়া হয়নি"}</span>
    </div>
@@ -43,8 +44,8 @@ export default function StaffAttendance({actor,records=[],staffUsers=[],working,
     <div className="rounded-xl bg-slate-50 p-4"><span className="muted text-xs">প্রস্থানের সময়</span><strong className="block text-xl mt-1">{clockTime(ownRecord?.clockOutAt)}</strong></div>
    </div>
    <div className="flex flex-wrap gap-2">
-    {!ownRecord?.clockInAt&&<button type="button" className="btn primary" disabled={working||locating} onClick={()=>punch("clockIn")}><MapPin size={16}/>{locating?"লোকেশন নেওয়া হচ্ছে…":"আগমন সময় দিন"}</button>}
-    {!!ownRecord?.clockInAt&&!ownRecord?.clockOutAt&&<button type="button" className="btn primary" disabled={working||locating} onClick={()=>punch("clockOut")}><Navigation size={16}/>{locating?"লোকেশন নেওয়া হচ্ছে…":"প্রস্থান সময় দিন"}</button>}
+    {!ownRecord?.clockInAt&&<button type="button" className="btn primary" disabled={working||locating||!geofence.enabled} onClick={()=>punch("clockIn")}><MapPin size={16}/>{locating?"লোকেশন নেওয়া হচ্ছে…":"আগমন সময় দিন"}</button>}
+    {!!ownRecord?.clockInAt&&!ownRecord?.clockOutAt&&<button type="button" className="btn primary" disabled={working||locating||!geofence.enabled} onClick={()=>punch("clockOut")}><Navigation size={16}/>{locating?"লোকেশন নেওয়া হচ্ছে…":"প্রস্থান সময় দিন"}</button>}
     {!!ownRecord?.clockOutAt&&<span className="chip green">আজকের হাজিরা সম্পন্ন</span>}
    </div>
    {message&&<p role="status" className="muted text-sm mb-0">{message}</p>}
