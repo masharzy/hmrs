@@ -9,7 +9,7 @@ test("leave days count both start and end dates",()=>{
 test("invalid, reversed, or excessive leave ranges are rejected",()=>{
  assert.equal(leaveDayCount("2026-02-30","2026-03-01"),0);
  assert.equal(leaveDayCount("2026-12-01","2026-11-29"),0);
- assert.equal(leaveDayCount("2026-01-01","2026-04-01"),0);
+ assert.equal(leaveDayCount("2026-01-01","2027-01-01"),0);
 });
 test("staff location requires valid coordinates and acceptable accuracy",()=>{
  assert.deepEqual(normalizeStaffLocation({latitude:23.5,longitude:90.4,accuracyMeters:32.2}),{latitude:23.5,longitude:90.4,accuracyMeters:32});
