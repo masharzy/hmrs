@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
-import { ArrowUpCircle, Bell, BookOpen, CalendarCheck2, CalendarDays, ClipboardCheck, CreditCard, FilePenLine, FileText, GraduationCap, LayoutDashboard, LogOut, MessageCircle, Printer, RefreshCw, School, Settings, ShieldCheck, Users, Wallet, Check, X, Plus, Send, Search, UserPlus, LockKeyhole, Pencil, Trash2, Menu, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
+import { ArrowUpCircle, Bell, BookOpen, CalendarCheck2, CalendarDays, ClipboardCheck, CreditCard, FilePenLine, FileText, GraduationCap, LayoutDashboard, LogOut, MessageCircle, Printer, RefreshCw, School, Settings, ShieldCheck, Users, Wallet, Check, X, Plus, Send, Search, UserPlus, LockKeyhole, Pencil, Trash2, Menu, ChevronLeft, ChevronRight, AlertTriangle, MapPin } from "lucide-react";
 import { firebaseAuth } from "../lib/firebase-client";
 import { evaluateTranscript, getSubjects,FOURTH_SUBJECT_OPTIONS,fourthSubjectSelection,selectedFourthSubject } from "../lib/academic";
 import dynamic from "next/dynamic";
@@ -90,6 +90,7 @@ export default function DashboardPortal() {
  const [individualGrade,setIndividualGrade]=useState(""),[individualGroup,setIndividualGroup]=useState("");
  const [ledgerForm,setLedgerForm]=useState({type:"income",amount:"",grade:"6",description:""});
  const [photo,setPhoto]=useState(""),[photo2,setPhoto2]=useState(""),[subtitle,setSubtitle]=useState(""),[uploadFile,setUploadFile]=useState(null),[uploadFile2,setUploadFile2]=useState(null);
+ const [staffGeofenceForm,setStaffGeofenceForm]=useState({latitude:"",longitude:"",radiusMeters:"150"});
  const [schoolProfiles,setSchoolProfiles]=useState({principalName:"",principalDesignation:"প্রধান শিক্ষক",principalPhotoUrl:"",assistantPrincipalName:"",assistantPrincipalDesignation:"সহকারী প্রধান শিক্ষক",assistantPrincipalPhotoUrl:"",staffManagerName:"",staffManagerDesignation:"স্টাফ ম্যানেজার",staffManagerPhotoUrl:""});
  const photoUploadInput=useRef(null),photo2UploadInput=useRef(null);
  const [studentSubject,setStudentSubject]=useState({group:"science",elective:"agriculture",fourthSubject:"agriculture",optionalId:"agriculture"});
@@ -119,7 +120,7 @@ export default function DashboardPortal() {
    if(cached.profile)setProfile(cached.profile);
    if(cached.data){
     setData(old=>({...old,...cached.data}));
-    if(cached.data.settings){setPhoto(cached.data.settings.photoUrl||"");setPhoto2(cached.data.settings.photoUrl2||"");setSubtitle(cached.data.settings.subtitle||"");setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,cached.data.settings[k]||old[k]]))}))}
+    if(cached.data.settings){setPhoto(cached.data.settings.photoUrl||"");setPhoto2(cached.data.settings.photoUrl2||"");setSubtitle(cached.data.settings.subtitle||"");setStaffGeofenceForm({latitude:cached.data.settings.staffGeofenceLatitude??"",longitude:cached.data.settings.staffGeofenceLongitude??"",radiusMeters:String(cached.data.settings.staffGeofenceRadiusMeters||150)});setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,cached.data.settings[k]||old[k]]))}))}
    }
    return;
   }
@@ -136,7 +137,7 @@ export default function DashboardPortal() {
     if(r.profile)setProfile(r.profile);
     if(r.data){
      setData(old=>({...old,...r.data}));
-     if(r.data.settings){setPhoto(r.data.settings.photoUrl||"");setPhoto2(r.data.settings.photoUrl2||"");setSubtitle(r.data.settings.subtitle||"");setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,r.data.settings[k]||old[k]]))}))}
+     if(r.data.settings){setPhoto(r.data.settings.photoUrl||"");setPhoto2(r.data.settings.photoUrl2||"");setSubtitle(r.data.settings.subtitle||"");setStaffGeofenceForm({latitude:r.data.settings.staffGeofenceLatitude??"",longitude:r.data.settings.staffGeofenceLongitude??"",radiusMeters:String(r.data.settings.staffGeofenceRadiusMeters||150)});setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,r.data.settings[k]||old[k]]))}))}
     }
    }
   }finally{if(loadSequence.current===seq)setLoadingSection(false);if(activeRouteRequest.current===controller)activeRouteRequest.current=null}
@@ -158,7 +159,7 @@ export default function DashboardPortal() {
     if(p.profile)setProfile(p.profile);
     if(p.data){
      setData(old=>({...old,...p.data}));
-     if(p.data.settings){setPhoto(p.data.settings.photoUrl||"");setPhoto2(p.data.settings.photoUrl2||"");setSubtitle(p.data.settings.subtitle||"");setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,p.data.settings[k]||old[k]]))}))}
+     if(p.data.settings){setPhoto(p.data.settings.photoUrl||"");setPhoto2(p.data.settings.photoUrl2||"");setSubtitle(p.data.settings.subtitle||"");setStaffGeofenceForm({latitude:p.data.settings.staffGeofenceLatitude??"",longitude:p.data.settings.staffGeofenceLongitude??"",radiusMeters:String(p.data.settings.staffGeofenceRadiusMeters||150)});setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,p.data.settings[k]||old[k]]))}))}
     }
     routeCache.current.set(routeKey(tab,date,examId),{profile:p.profile,data:p.data});
     loadedRoutes.current.add(routeKey(tab,date,examId));
@@ -485,7 +486,7 @@ export default function DashboardPortal() {
         </div>
         <Pager total={filteredAdmissions.length} page={admissionsCurrentPage} size={20} onChange={setAdmissionsPage}/>
        </>}
-       {tab==="staff-attendance"&&<StaffAttendance actor={actor} records={data.staffAttendance||[]} staffUsers={data.staffUsers||[]} working={working} mutate={mutate}/>}
+       {tab==="staff-attendance"&&<StaffAttendance actor={actor} records={data.staffAttendance||[]} staffUsers={data.staffUsers||[]} geofence={data.staffGeofence||{enabled:false}} working={working} mutate={mutate}/>}
        {tab==="staff-leave"&&<StaffLeave actor={actor} requests={data.staffLeaveRequests||[]} balances={data.staffLeaveBalances||[]} staffUsers={data.staffUsers||[]} working={working} mutate={mutate}/>}
        {tab==="attendance"&&<>
         <div className="dashboard-toolbar"><h2 className="section-title">শ্রেণিভিত্তিক হাজিরা</h2><label className="field">তারিখ <Input type="date" value={date} onChange={changeDate}/></label></div>
@@ -603,8 +604,19 @@ export default function DashboardPortal() {
          <Field label="পদবি"><input value={schoolProfiles[key+"Designation"]} onChange={e=>setSchoolProfiles(v=>({...v,[key+"Designation"]:e.target.value}))}/></Field>
          <Field label="ছবির HTTPS লিংক"><input value={schoolProfiles[key+"PhotoUrl"]} onChange={e=>setSchoolProfiles(v=>({...v,[key+"PhotoUrl"]:e.target.value}))} placeholder="https://..."/></Field>
         </div>)}
+        <section className="rounded-xl border p-4 grid gap-3">
+         <h3 className="font-bold">শিক্ষক হাজিরার জন্য বিদ্যালয়ের GPS সীমানা</h3>
+         <p className="muted text-sm mb-1">প্রধান শিক্ষক বিদ্যালয়ে অবস্থান করে নিচের বাটনে চাপুন। বর্তমান GPS স্থানটি বিদ্যালয়ের কেন্দ্র হিসেবে সংরক্ষিত হবে। এরপর নির্ধারিত ব্যাসার্ধের বাইরে থেকে আগমন/প্রস্থান হাজিরা গ্রহণ করা হবে না।</p>
+         <button type="button" className="btn justify-self-start" onClick={()=>{if(!navigator.geolocation){setError("এই ডিভাইসে GPS পাওয়া যাচ্ছে না।");return;}setError("");navigator.geolocation.getCurrentPosition(pos=>setStaffGeofenceForm(old=>({...old,latitude:String(pos.coords.latitude.toFixed(6)),longitude:String(pos.coords.longitude.toFixed(6))})),()=>setError("বিদ্যালয়ের GPS অবস্থান পাওয়া যায়নি। Location চালু করে আবার চেষ্টা করুন।"),{enableHighAccuracy:true,timeout:20000,maximumAge:0});}}><MapPin size={15}/> বর্তমান অবস্থানকে বিদ্যালয়ের কেন্দ্র করুন</button>
+         <div className="form-grid">
+          <Field label="Latitude"><Input value={staffGeofenceForm.latitude} onChange={v=>setStaffGeofenceForm(old=>({...old,latitude:v}))}/></Field>
+          <Field label="Longitude"><Input value={staffGeofenceForm.longitude} onChange={v=>setStaffGeofenceForm(old=>({...old,longitude:v}))}/></Field>
+          <Field label="হাজিরার ব্যাসার্ধ (মিটার)"><Input type="number" value={staffGeofenceForm.radiusMeters} onChange={v=>setStaffGeofenceForm(old=>({...old,radiusMeters:v}))} min="50" max="1000"/></Field>
+         </div>
+         <p className="muted text-xs mb-0">{staffGeofenceForm.latitude&&staffGeofenceForm.longitude?("কেন্দ্র নির্ধারিত · ব্যাসার্ধ "+staffGeofenceForm.radiusMeters+" মিটার"):"এখনো কেন্দ্র নির্ধারণ করা হয়নি; কেন্দ্র না দেওয়া পর্যন্ত শিক্ষকরা হাজিরা দিতে পারবেন না।"}</p>
+        </section>
         <Field label="বিদ্যালয়ের সংক্ষিপ্ত বর্ণনা (সর্বোচ্চ ৩০০০ অক্ষর)"><textarea rows={8} maxLength={3000} value={subtitle} onChange={e=>setSubtitle(e.target.value)} placeholder="বিদ্যালয়ের পরিচিতি, ইতিহাস ও শিক্ষার লক্ষ্য লিখুন..."/></Field>
-        <button className="btn primary justify-self-start" disabled={working} onClick={()=>mutate("settings.update",{photoUrl:photo,photoUrl2:photo2,subtitle,...schoolProfiles})}>সব সেটিংস সংরক্ষণ</button>
+        <button className="btn primary justify-self-start" disabled={working} onClick={()=>mutate("settings.update",{photoUrl:photo,photoUrl2:photo2,subtitle,...schoolProfiles,staffGeofenceLatitude:staffGeofenceForm.latitude,staffGeofenceLongitude:staffGeofenceForm.longitude,staffGeofenceRadiusMeters:staffGeofenceForm.radiusMeters})}>সব সেটিংস সংরক্ষণ</button>
        </div></>}
       </>}
     </>}
