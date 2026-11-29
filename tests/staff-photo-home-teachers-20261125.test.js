@@ -10,13 +10,20 @@ test("publicTeachers exposes only safe display fields", () => {
     { uid: "u1", name: "রহিম", role: "teacher", phone: "01700000000", photoUrl: "https://i.ibb.co/a.jpg", teachingSubjects: [] },
     { uid: "u2", name: "করিম", role: "class_teacher", roles: ["class_teacher"], photoUrl: "javascript:alert(1)" },
     { uid: "u3", name: "নিষ্ক্রিয়", role: "teacher", active: false },
-    { uid: "u4", name: "  ", role: "teacher" }
+    { uid: "u4", name: "  ", role: "teacher" },
+    { uid: "u5", name: "প্রধান", role: "principal" },
+    { uid: "u6", name: "সহকারী", role: "assistant_principal" },
+    { uid: "u7", name: "স্টাফ", role: "staff_manager" }
   ]);
-  assert.equal(out.length, 2);
+  assert.equal(out.length, 5);
   assert.equal(out[0].name, "করিম");
+  assert.equal(out[0].designation, "শ্রেণি শিক্ষক");
   assert.equal(out[0].photoUrl, "");
   assert.equal(out[1].photoUrl, "https://i.ibb.co/a.jpg");
-  for (const t of out) assert.deepEqual(Object.keys(t).sort(), ["homeroom", "isClassTeacher", "name", "photoUrl", "subjects"]);
+  assert.equal(out.find(v => v.name === "প্রধান").designation, "প্রধান শিক্ষক");
+  assert.equal(out.find(v => v.name === "সহকারী").designation, "সহকারী প্রধান শিক্ষক");
+  assert.equal(out.find(v => v.name === "স্টাফ").designation, "স্টাফ ম্যানেজার");
+  for (const t of out) assert.deepEqual(Object.keys(t).sort(), ["designation", "homeroom", "isClassTeacher", "name", "photoUrl", "subjects"]);
 });
 test("imageType recognises real images only", () => {
   assert.deepEqual(imageType(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0])), ["jpg", "image/jpeg"]);
@@ -32,6 +39,7 @@ test("staff photo route is principal-only, ImgBB based and does not write settin
 test("public API returns teachers and up to 100 notices; UI wires it up", () => {
   const api = read("app/api/public/route.js");
   assert.match(api, /publicTeachers/);
+  assert.match(api, /"principal", "assistant_principal", "staff_manager", "teacher", "class_teacher"/);
   assert.match(api, /limit\(100\)/);
   assert.match(read("components/AccountManager.jsx"), /\/api\/staff-photo/);
   assert.match(read("components/NoticeBoard.jsx"), /notice-row-date/);
