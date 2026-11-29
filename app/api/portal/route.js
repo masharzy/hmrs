@@ -1023,7 +1023,7 @@ export async function POST(req) {
             tx.get(balanceRef),tx.get(store.collection("staffLeaveRequests").where("uid","==",item.uid).limit(700))
           ]);
           if(!balanceSnap.exists)return {ok:false,status:409,error:"আগে এই শিক্ষকের বার্ষিক ছুটির বরাদ্দ নির্ধারণ করুন"};
-          const used=allRequests.docs.map(d=>d.data()).filter(row=>row.year===item.year&&row.status==="approved")
+          const used=allRequests.docs.map(d=>d.data()).filter(row=>row.year===item.year&&row.status==="approved"&&row.type!=="unpaid")
             .reduce((sum,row)=>sum+Number(row.days||0),0);
           const quota=Number(balanceSnap.data()?.entitlementDays||0);
           if(used+Number(item.days||0)>quota)return {ok:false,status:409,error:"এই অনুমোদনে শিক্ষকের বরাদ্দের চেয়ে বেশি ছুটি হয়ে যাবে"};
