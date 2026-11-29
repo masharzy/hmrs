@@ -26,17 +26,15 @@ export default function HomeTeachers() {
   return <section className="container hmrs-home-teachers" id="teachers">
     <div className="hmrs-home-section-heading"><div>
       <span className="hmrs-home-eyebrow tone-amber">OUR TEACHERS</span>
-      <h2 className="section-title">আমাদের শিক্ষকবৃন্দ</h2>
-      <p>শিক্ষার্থীদের পথ দেখানো শ্রদ্ধেয় শিক্ষকগণ</p>
+      <h2 className="section-title">আমাদের শিক্ষক-কর্মচারীবৃন্দ</h2>
+      <p>বিদ্যালয়ের শিক্ষক ও কর্মচারীবৃন্দ</p>
     </div></div>
     <div className="hmrs-teacher-grid">
       {teachers.map((t, i) => <article className="hmrs-teacher-card" key={i + "-" + t.name}>
         <Avatar name={t.name} photoUrl={t.photoUrl} tone={TONES[i % TONES.length]} />
         <h3>{t.name}</h3>
         <span className={"hmrs-teacher-role" + (t.isClassTeacher ? " is-homeroom" : "")}>
-          {t.isClassTeacher
-            ? "শ্রেণি শিক্ষক" + (t.homeroom?.length ? " · " + t.homeroom.map(g => GRADE_SHORT[g] || g).join(", ") : "")
-            : "বিষয় শিক্ষক"}
+          {t.designation || (t.isClassTeacher ? "শ্রেণি শিক্ষক" : "বিষয় শিক্ষক")}{t.isClassTeacher && t.homeroom?.length ? " · " + t.homeroom.map(g => GRADE_SHORT[g] || g).join(", ") : ""}
         </span>
         {t.subjects?.length > 0 && <p>{t.subjects.join(" • ")}</p>}
       </article>)}
