@@ -14,9 +14,10 @@ test("publicTeachers exposes only safe display fields", () => {
   ]);
   assert.equal(out.length, 2);
   assert.equal(out[0].name, "করিম");
+  assert.equal(out[0].designation, "শ্রেণি শিক্ষক");
   assert.equal(out[0].photoUrl, "");
   assert.equal(out[1].photoUrl, "https://i.ibb.co/a.jpg");
-  for (const t of out) assert.deepEqual(Object.keys(t).sort(), ["homeroom", "isClassTeacher", "name", "photoUrl", "subjects"]);
+  for (const t of out) assert.deepEqual(Object.keys(t).sort(), ["designation", "homeroom", "isClassTeacher", "name", "photoUrl", "subjects"]);
 });
 test("imageType recognises real images only", () => {
   assert.deepEqual(imageType(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0])), ["jpg", "image/jpeg"]);
@@ -32,6 +33,7 @@ test("staff photo route is principal-only, ImgBB based and does not write settin
 test("public API returns teachers and up to 100 notices; UI wires it up", () => {
   const api = read("app/api/public/route.js");
   assert.match(api, /publicTeachers/);
+  assert.match(api, /"principal", "assistant_principal", "staff_manager", "teacher", "class_teacher"/);
   assert.match(api, /limit\(100\)/);
   assert.match(read("components/AccountManager.jsx"), /\/api\/staff-photo/);
   assert.match(read("components/NoticeBoard.jsx"), /notice-row-date/);
