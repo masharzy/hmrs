@@ -25,7 +25,7 @@ import { normalizePhone, normalizePin, makePinCredential, verifyPin } from "../.
 import { registerPhoneCredential } from "../../../lib/phone-accounts";
 import {studentPhoneOwners,addStudentPhoneOwner,removeStudentPhoneOwner} from "../../../lib/student-phone-sharing.js";
 import { cleanAssignedClasses, cleanTeachingSubjects } from "../../../lib/teacher-subjects";
-import { leaveDayCount, normalizeStaffLocation } from "../../../lib/staff-workflow.js";
+import { leaveDayCount, normalizeStaffLocation, checkStaffGeofence } from "../../../lib/staff-workflow.js";
 import { teacherAssignments, canManageSubject, canManageHomeroom, canViewGrade, studentVisibleForTeaching } from "../../../lib/staff-permissions.js";
 
 export const dynamic = "force-dynamic";
@@ -717,6 +717,17 @@ export async function POST(req) {
         values[key]=cleanText(body[key],350);
       // Keep the full public school description instead of silently truncating it with short profile fields.
       values.subtitle=cleanText(body.subtitle,3000);
+      const rawLat=body.staffGeofenceLatitude,rawLon=body.staffGeofenceLongitude;
+      const lat=rawLat===""||rawLat===null||rawLat===undefined?null:Number(rawLat);
+      const lon=rawLon===""||rawLon===null||rawLon===undefined?null:Number(rawLon);
+      const radius=Number(body.staffGeofenceRadiusMeters);
+      if((lat===null)!==(lon===null)||(lat!==null&&(!Number.isFinite(lat)||lat< -90||lat>90))||(lon!==null&&(!Number.isFinite(lon)||lon< -180||lon>180)))
+        return fail("বিদ্যালয়ের সঠিক latitude ও longitude দিন; দুটিই একসঙ্গে দিতে হবে।");
+      if(lat!==null&&(!Number.isFinite(radius)||radius<50||radius>1000))
+        return fail("হাজিরার সীমানা ৫০ থেকে ১০০০ মিটারের মধ্যে দিন।");
+      values.staffGeofenceLatitude=lat;
+      values.staffGeofenceLongitude=lon;
+      values.staffGeofenceRadiusMeters=lat===null?150:Math.round(radius);
       await store.collection("settings").doc("school").set({ ...values, updatedAt: iso() }, { merge: true });
       await audit(actor, action, "school"); return json({ ok: true });
     }
@@ -950,7 +961,10 @@ export async function POST(req) {
     if(action==="staff.attendance.clockIn"||action==="staff.attendance.clockOut"){
       needRole(actor,["teacher","class_teacher"]);
       const location=normalizeStaffLocation(body.location);
-      if(!location)return fail("লোকেশন চালু করুন এবং নির্ভুল GPS অবস্থান দিন (সর্বোচ্চ ২০০ মিটার ত্রুটি গ্রহণযোগ্য)");
+      if(!location)return fail("লোকেশন চালু করুন এবং নির্ভুল GPS অবস্থান দিন।");
+      const schoolSettingsSnap=await store.collection("settings").doc("school").get();
+      const geofenceCheck=checkStaffGeofence(location,schoolSettingsSnap.exists?schoolSettingsSnap.data():{});
+      if(!geofenceCheck.ok)return fail(geofenceCheck.error,403);
       const date=dhakaDate(),key=date+"_"+actor.uid,ref=store.collection("staffAttendance").doc(key),now=iso();
       const result=await store.runTransaction(async tx=>{
         const snap=await tx.get(ref),old=snap.data()||{};
