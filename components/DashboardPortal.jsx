@@ -148,7 +148,7 @@ export default function DashboardPortal() {
    if(activeUid.current&&activeUid.current!==user.uid){
     activeRouteRequest.current?.abort();routeCache.current.clear();loadedRoutes.current.clear();
     ++loadSequence.current;setActor(null);setProfile(null);setBusy(true);
-    setData({students:[],admissions:[],attendance:[],exams:[],marks:[],ledger:[],notices:[],routines:[],users:[],settings:{}});
+    setData({students:[],admissions:[],attendance:[],exams:[],marks:[],ledger:[],notices:[],routines:[],users:[],staffAttendance:[],staffUsers:[],staffLeaveRequests:[],staffLeaveBalances:[],settings:{}});
    }
    if(activeUid.current===user.uid&&routeCache.current.has(routeKey(tab,date,examId)))return;
    activeUid.current=user.uid;
