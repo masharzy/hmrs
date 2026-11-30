@@ -183,7 +183,7 @@ export default function DashboardPortal() {
   if(!quiet){setWorking(true);setError("");setSuccess("")}
   try{
    const r=await request("",{body:{action,...params}});
-   if(!quiet)setSuccess("Changes saved successfully");
+   if(!quiet)setSuccess(r.notification?.message || "Changes saved successfully");
    if(action==="attendance.set"){
     const key=routeKey("attendance",params.date,examId);
     const current=routeCache.current.get(key);
