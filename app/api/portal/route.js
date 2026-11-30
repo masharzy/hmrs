@@ -5,6 +5,7 @@ import { normalizeAdmissionData, validateAdmission, firstInvalidStep } from "../
 import { admissionSchema } from "../../../lib/admission-schema";
 import {storedAdmissionSession} from "../../../lib/admission-session.js";
 import { normalizeStudentEdit } from "../../../lib/student-admin";
+import { sendAbsenceNotification } from "../../../lib/absence-notifications.js";
 import { getSubjects, getStudentSubjects, fourthSubjectSelection, selectedFourthSubject } from "../../../lib/academic";
 import { getDashboardData, getDashboardSummary } from "../../../lib/dashboard-data";
 import { normalizeRoutine } from "../../../lib/routines.js";
@@ -1066,14 +1067,23 @@ export async function POST(req) {
       needRole(actor, allowedStaff);
       const student = await studentFor(actor, cleanText(body.studentId, 100));
       const date = toAsciiDigits(cleanText(body.date, 15)), status = body.status;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !["present", "absent", "left_early"].includes(status)) return fail("তারিখ বা উপস্থিতি সঠিক নয়");
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !["present", "absent", "left_early"].includes(status)) return fail("তারিখ বা উপস্থিতি সঠিক নয়");
       const key = date + "_" + student.id;
       await store.collection("attendance").doc(key).set({
         studentId: student.id, studentName: student.name, grade: student.grade,
         date, status, note: cleanText(body.note, 250),
         updatedBy: actor.uid, updatedAt: iso()
       });
-      await audit(actor, action, key); return json({ ok: true });
+      let notification = null;
+      if (status === "absent") {
+        try {
+          notification = await sendAbsenceNotification({ store, student, date });
+        } catch {
+          notification = { status: "failed", message: "হাজিরা সংরক্ষিত হয়েছে, কিন্তু বার্তা পাঠানোর চেষ্টা সম্পন্ন হয়নি।" };
+        }
+      }
+      await audit(actor, action, key);
+      return json({ ok: true, notification });
     }
     if (action === "exam.create") {
       needRole(actor, ["principal", "class_teacher"]);
