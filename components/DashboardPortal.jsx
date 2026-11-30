@@ -35,6 +35,7 @@ import StudentResultCard from "./StudentResultCard";
 import StudentPromotion from "./StudentPromotion";
 import SchoolSwitches from "./SchoolSwitches";
 import {buildClassResultMetrics} from "../lib/result-metrics.js";
+import AttendanceWhatsAppBatch from "./AttendanceWhatsAppBatch";
 import {examAppliesToStudent,examScopeGrade,examScopeLabel} from "../lib/exam-scope.js";
 const ExamCreateModal=dynamic(()=>import("./ExamCreateModal"),{ssr:false});
 const ResultPublishControls=dynamic(()=>import("./ResultPublishControls"),{ssr:false});
@@ -495,6 +496,7 @@ export default function DashboardPortal() {
          {Number(attendanceGrade)>=9&&<Field label="বিভাগ নির্বাচন"><Select value={attendanceGroup} onChange={v=>{setAttendanceGroup(v);setPage(1)}} choices={options([["science","বিজ্ঞান"],["business","ব্যবসায় শিক্ষা"],["humanities","মানবিক"]],"সকল বিভাগ")}/></Field>}
         </div>
         <label className="field dashboard-search">শিক্ষার্থী খুঁজুন <Input value={query} onChange={v=>{setQuery(v);setPage(1)}} placeholder="Name, class or roll"/></label>
+        <AttendanceWhatsAppBatch students={filtered.filter(s=>attendanceByStudent.get(s.id)?.status==="absent")} date={date}/>
         <div className="panel table-wrap dashboard-desktop-table"><table><thead><tr><th>No.</th><th>Student</th><th>Class / Roll</th><th>Status</th><th>Attendance</th><th>Guardian</th></tr></thead><tbody>{pageItems.map((s,i)=>{
          const record=attendanceByStudent.get(s.id);
          return <tr key={s.id}><td>{toAsciiDigits((visiblePage-1)*25+i+1)}</td><td className="font-bold">{s.name}</td><td>{toAsciiDigits(s.grade)} / {toAsciiDigits(s.roll)}</td>
