@@ -1067,7 +1067,7 @@ export async function POST(req) {
       needRole(actor, allowedStaff);
       const student = await studentFor(actor, cleanText(body.studentId, 100));
       const date = toAsciiDigits(cleanText(body.date, 15)), status = body.status;
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !["present", "absent", "left_early"].includes(status)) return fail("তারিখ বা উপস্থিতি সঠিক নয়");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !["present", "absent", "left_early"].includes(status)) return fail("তারিখ বা উপস্থিতি সঠিক নয়");
       const key = date + "_" + student.id;
       await store.collection("attendance").doc(key).set({
         studentId: student.id, studentName: student.name, grade: student.grade,
