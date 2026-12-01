@@ -92,7 +92,7 @@ function AttendanceContactActions({student,status}){
   </label>}
   <div className="inline-actions">
    <a className="btn sm" href={phoneLink(student,status)} target="_blank" rel="noopener noreferrer"><MessageCircle size={14}/> WhatsApp</a>
-   {status==="absent"&&<a className="btn sm" href={smsLink(student,status)}><Smartphone size={14}/> SMS</a>}
+   {status==="absent"&&<button type="button" className="btn sm" disabled={!operator} onClick={()=>{window.location.href=smsLink(student,status)}}><Smartphone size={14}/> SMS</button>}
    <a className="btn sm" href={"tel:"+phone}><Phone size={14}/> Call</a>
   </div>
   {status==="absent"&&<p className="muted text-xs mb-0">{operator?operator+" SIM নির্বাচিত":"SMS পাঠানোর SIM নির্বাচন করুন"}। SMS অ্যাপে Send চাপুন; প্রয়োজনে ফোনের SIM chooser থেকে SIM বেছে নিন।</p>}
