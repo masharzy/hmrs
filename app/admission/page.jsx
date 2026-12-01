@@ -119,7 +119,7 @@ export default function Admission(){
    if(name!=="grade")return {...f,[name]:value};
    const group=Number(value)>=9?(["science","business","humanities"].includes(f.group)?f.group:"science"):"";
    const optionalSubject=Number(value)<9?"":Number(f.grade)<9?(group==="science"?"biology":"agriculture"):f.optionalSubject;
-   return {...f,grade:value,group,requestedRoll:Number(value)>=9?f.requestedRoll:"",optionalSubject};
+   return {...f,grade:value,group,requestedRoll:f.requestedRoll,optionalSubject};
   });
   setErrors(e=>{if(!e[name] && !(name==="grade"&&e.group))return e;const next={...e};delete next[name];if(name==="grade")delete next.group;return next});
  }
@@ -257,9 +257,9 @@ export default function Admission(){
         <AdmissionField label="ভর্তিচ্ছু শ্রেণি" name="grade" value={form.grade} onChange={change} error={errors.grade} options={classOptions}/>
         <AdmissionField label="ভর্তি সেশন" name="session" value={form.session} onChange={change} error={errors.session} options={sessionChoices}/>
         {Number(form.grade)>=9&&<AdmissionField label="বিভাগ" name="group" value={form.group} onChange={change} error={errors.group} options={groupOptions}/>} 
-        {Number(form.grade)>=9&&<AdmissionField label="বিদ্যালয়ের বর্তমান রোল (যদি আগে তালিকায় থাকে)"
+        <AdmissionField label="বর্তমান/প্রস্তাবিত রোল (না জানলে ফাঁকা রাখুন)"
           name="requestedRoll" value={form.requestedRoll} onChange={change} error={errors.requestedRoll}
-          placeholder="বাংলা বা ইংরেজি সংখ্যা, যেমন ১" optional inputMode="numeric" maxLength={4}/>}
+          placeholder="বাংলা বা ইংরেজি সংখ্যা, যেমন ১" optional inputMode="numeric" maxLength={4}/>
         {Number(form.grade)>=9&&<AdmissionField label="৪র্থ বিষয়" name="optionalSubject"
           value={form.optionalSubject} onChange={change} error={errors.optionalSubject}
           options={form.group==="science"?[
