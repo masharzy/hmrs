@@ -98,6 +98,30 @@ function AttendanceContactActions({student,status}){
   {status==="absent"&&<p className="muted text-xs mb-0">{operator?operator+" SIM নির্বাচিত":"SMS পাঠানোর SIM নির্বাচন করুন"}। SMS অ্যাপে Send চাপুন; প্রয়োজনে ফোনের SIM chooser থেকে SIM বেছে নিন।</p>}
  </div>;
 }
+
+function PrincipalGuardianActions({student}){
+ const [operator,setOperator]=useState("");
+ const phone=guardianMobile(student);
+ if(!phone)return <span className="muted text-xs">অভিভাবকের নম্বর নেই</span>;
+ const openSms=()=>{
+  if(!operator)return;
+  window.location.href="sms:"+phone+"?body="+encodeURIComponent(contactMessage(student,"contact"));
+ };
+ return <div className="grid gap-2 min-w-[150px]">
+  <div className="inline-actions">
+   <a className="btn sm" href={phoneLink(student,"contact")} target="_blank" rel="noopener noreferrer"><MessageCircle size={14}/> WhatsApp</a>
+   <a className="btn sm" href={"tel:"+phone}><Phone size={14}/> Call</a>
+  </div>
+  <label className="text-xs muted">SMS-এর জন্য SIM/অপারেটর
+   <select className="mt-1 w-full" value={operator} onChange={e=>setOperator(e.target.value)}>
+    <option value="">অপারেটর নির্বাচন করুন</option>
+    {["গ্রামীণফোন","রবি","বাংলালিংক","এয়ারটেল","টেলিটক"].map(name=><option key={name} value={name}>{name}</option>)}
+   </select>
+  </label>
+  <button type="button" className="btn sm" disabled={!operator} onClick={openSms}><Smartphone size={14}/> SMS লিখুন</button>
+  <p className="muted text-xs mb-0">{operator?operator+" নির্বাচিত": "SMS পাঠাতে SIM/অপারেটর নির্বাচন করুন"}। ফোনের SMS অ্যাপে SIM নিশ্চিত করে শিক্ষক Send করবেন।</p>
+ </div>;
+}
 export default function DashboardPortal() {
  const router=useRouter(),pathname=usePathname();
  const tab=pathname?.split("/")[2]||"overview";
@@ -478,7 +502,8 @@ export default function DashboardPortal() {
          <td>{formatClassEnglish(toAsciiDigits(s.grade),s.group)}</td>
          <td>{toAsciiDigits(s.roll)}</td><td>BDT  {toAsciiDigits(s.due||0)}</td>
          <td><div className="inline-actions"><button className="btn sm" onClick={()=>{chooseStudent(s.id);window.history.pushState(null,"","/dashboard/marks")}}><FilePenLine size={14}/> Marks</button>
-          <><button className="btn sm" onClick={()=>setEditing({type:"student",item:s})}><Pencil size={14}/> Edit</button>
+          <>{actor.role==="principal"&&<PrincipalGuardianActions student={s}/>}
+           <button className="btn sm" onClick={()=>setEditing({type:"student",item:s})}><Pencil size={14}/> Edit</button>
            {pendingByStudent.get(s.id)&&<button className="btn sm" onClick={()=>setActiveApplicationId(pendingByStudent.get(s.id).id)}>Application</button>}
            {actor.role==="principal"&&<button className="btn sm" onClick={()=>setPromoting({student:s})}><ArrowUpCircle size={14}/> {Number(s.grade)>=10?(s.boardPromoted?"Board ✓":"Promote to Board"):"Promote"}</button>}
            {actor.role==="principal"&&<button className="btn sm danger" onClick={()=>setDeleting(s)}><Trash2 size={14}/> Delete</button>}</></div></td>
@@ -489,7 +514,8 @@ export default function DashboardPortal() {
             onClick={()=>setEditing({type:"student",item:s})}><AlertTriangle size={15}/> Incomplete Information</button>}
            <p className="muted text-xs mt-1">{formatClassEnglish(toAsciiDigits(s.grade),s.group)} · Roll {toAsciiDigits(s.roll)} · Dues BDT  {toAsciiDigits(s.due||0)}</p>
          <div className="inline-actions mt-3"><button className="btn sm" onClick={()=>{chooseStudent(s.id);window.history.pushState(null,"","/dashboard/marks")}}><FilePenLine size={14}/> Marks</button>
-          <><button className="btn sm" onClick={()=>setEditing({type:"student",item:s})}><Pencil size={14}/> Edit</button>
+          <>{actor.role==="principal"&&<PrincipalGuardianActions student={s}/>}
+           <button className="btn sm" onClick={()=>setEditing({type:"student",item:s})}><Pencil size={14}/> Edit</button>
            {actor.role==="principal"&&<button className="btn sm" onClick={()=>setPromoting({student:s})}><ArrowUpCircle size={14}/> {Number(s.grade)>=10?(s.boardPromoted?"Board ✓":"Promote to Board"):"Promote"}</button>}
            {actor.role==="principal"&&<button className="btn sm danger" onClick={()=>setDeleting(s)}><Trash2 size={14}/> Delete</button>}</></div>
         </div>)}{!filtered.length&&<div className="panel empty">No students found</div>}</div>
