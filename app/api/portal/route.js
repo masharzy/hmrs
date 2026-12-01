@@ -749,14 +749,14 @@ export async function POST(req) {
     }
     if (action === "settings.update") {
       needRole(actor, ["principal"]);
-      const keys=["photoUrl","photoUrl2","principalPhotoUrl","assistantPrincipalPhotoUrl","staffManagerPhotoUrl"];
+      const keys=["photoUrl","photoUrl2","principalPhotoUrl","assistantPrincipalPhotoUrl","staffManagerPhotoUrl","founderPhotoUrl"];
       const values={};
       for(const key of keys){
         const value=cleanText(body[key],1000);
         if(value&&!/^https:\/\/[^\s]+$/i.test(value))return fail("শুধুমাত্র সঠিক HTTPS ছবি URL গ্রহণযোগ্য");
         values[key]=value;
       }
-      for(const key of ["principalName","principalDesignation","assistantPrincipalName","assistantPrincipalDesignation","staffManagerName","staffManagerDesignation"])
+      for(const key of ["principalName","principalDesignation","assistantPrincipalName","assistantPrincipalDesignation","staffManagerName","staffManagerDesignation","founderName","founderDesignation"])
         values[key]=cleanText(body[key],350);
       // Keep the full public school description instead of silently truncating it with short profile fields.
       values.subtitle=cleanText(body.subtitle,3000);
