@@ -440,3 +440,14 @@ tr:last-child td{border-bottom:none}
 .hmrs-board-promoted-banner{display:flex;flex-direction:column;align-items:center;gap:4px;margin:0 0 16px;padding:18px 16px;border-radius:16px;text-align:center;font-weight:900;font-size:clamp(20px,4vw,30px);letter-spacing:1.5px;color:#fff;background:linear-gradient(120deg,#007a5e,#10b981);box-shadow:0 10px 24px #007a5e4d;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .hmrs-board-promoted-banner small{font-size:14px;font-weight:600;letter-spacing:0;opacity:.95}
 .hmrs-board-chip{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:99px;background:#d9f5ea;color:#007a5e;font-size:11px;font-weight:800;vertical-align:middle}
+
+
+/* Dashboard feedback stays visible while the user scrolls through long pages. */
+.hmrs-toast-stack{position:fixed;z-index:12000;right:18px;bottom:24px;width:min(440px,calc(100vw - 36px));display:grid;gap:10px;pointer-events:none}
+.hmrs-toast{display:flex;align-items:flex-start;gap:14px;padding:15px 16px;border-radius:13px;box-shadow:0 10px 34px #132b2940;border:1px solid;pointer-events:auto;max-height:min(38dvh,260px);overflow:auto}
+.hmrs-toast-error{background:#fff8f7;border-color:#e9b8b3;color:#8d2929}
+.hmrs-toast-success{background:#effaf4;border-color:#b7dfc7;color:#17633c}
+.hmrs-toast-copy{display:grid;gap:5px;min-width:0;flex:1;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.hmrs-toast-copy strong{font-size:14px;font-weight:850}
+.hmrs-toast>button{flex:none;border:0;background:transparent;color:inherit;font-size:24px;line-height:1;padding:0 2px;cursor:pointer}
+@media(max-width:700px){.hmrs-toast-stack{right:12px;bottom:calc(112px + env(safe-area-inset-bottom));width:calc(100vw - 24px)}.hmrs-toast{padding:13px 14px}}
