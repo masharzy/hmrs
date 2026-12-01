@@ -446,8 +446,7 @@ export default function DashboardPortal() {
    onLogout={async()=>{await signOut(firebaseAuth());router.replace("/")}}
   >
    {actor&&!actor.pinEnabled&&<div className="alert mb-4">This account does not have a phone number and PIN yet. <Link href="/migrate" className="font-bold underline">Set up account</Link></div>}
-   {error&&<div role="alert" className="alert error mb-4">{error}<button type="button" onClick={()=>setError("")} className="float-right" aria-label="Dismiss Error">×</button></div>}
-   {success&&<div role="status" className="alert mb-4">{success}</div>}
+   {(error||success)&&<div className="hmrs-toast-stack" aria-live="polite">{error&&<div role="alert" className="hmrs-toast hmrs-toast-error"><div className="hmrs-toast-copy"><strong>কাজটি সম্পন্ন হয়নি</strong><span>{error}</span></div><button type="button" onClick={()=>setError("")} aria-label="বার্তা বন্ধ করুন">×</button></div>}{success&&<div role="status" className="hmrs-toast hmrs-toast-success"><div className="hmrs-toast-copy"><strong>সফল</strong><span>{success}</span></div><button type="button" onClick={()=>setSuccess("")} aria-label="বার্তা বন্ধ করুন">×</button></div>}</div>}
    <section className="hmrs-main-content dashboard-section-content">
     {showPlaceholder?<DashboardSkeleton kind={tab}/>:<>
      {tab==="security"&&["principal","assistant_principal","staff_manager"].includes(actor.role)&&<SecurityCenter/>}
