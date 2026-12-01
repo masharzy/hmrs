@@ -327,7 +327,7 @@ export async function POST(req) {
     if(action==="whatsapp.principal.send"){
       needRole(actor,["principal"]);
       const studentId=cleanText(body.studentId,100);
-      const message=String(body.message||"").replace(/\\u0000/g,"").trim();
+      const message=String(body.message||"").replace(/\u0000/g,"").trim();
       const requestId=cleanText(body.requestId,80);
       if(!studentId||studentId.includes("/")||!message||message.length>900)
         return fail("শিক্ষার্থী নির্বাচন করুন এবং ৯০০ অক্ষরের মধ্যে বার্তা লিখুন");
@@ -337,10 +337,10 @@ export async function POST(req) {
       const phoneValues=[student.fatherPhone,student.motherPhone];
       let phone="";
       for(const value of phoneValues){
-        const digits=String(value||"").replace(/\\D/g,"");
-        if(/^01[3-9]\\d{8}$/.test(digits)){phone="88"+digits;break;}
-        if(/^8801[3-9]\\d{8}$/.test(digits)){phone=digits;break;}
-        if(/^1[3-9]\\d{8}$/.test(digits)){phone="880"+digits;break;}
+        const digits=String(value||"").replace(/\D/g,"");
+        if(/^01[3-9]\d{8}$/.test(digits)){phone="88"+digits;break;}
+        if(/^8801[3-9]\d{8}$/.test(digits)){phone=digits;break;}
+        if(/^1[3-9]\d{8}$/.test(digits)){phone="880"+digits;break;}
       }
       if(!phone)return fail("অভিভাবকের বৈধ বাংলাদেশি মোবাইল নম্বর পাওয়া যায়নি",409);
       const logRef=store.collection("whatsappMessageLogs").doc(requestId);
