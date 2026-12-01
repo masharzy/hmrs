@@ -169,6 +169,8 @@ export default function DashboardPortal() {
  const [schoolProfiles,setSchoolProfiles]=useState({principalName:"",principalDesignation:"প্রধান শিক্ষক",principalPhotoUrl:"",assistantPrincipalName:"",assistantPrincipalDesignation:"সহকারী প্রধান শিক্ষক",assistantPrincipalPhotoUrl:"",staffManagerName:"",staffManagerDesignation:"স্টাফ ম্যানেজার",staffManagerPhotoUrl:"",founderName:"",founderDesignation:"প্রতিষ্ঠাতা",founderPhotoUrl:""});
  const photoUploadInput=useRef(null),photo2UploadInput=useRef(null),founderPhotoUploadInput=useRef(null);
  const [founderUploadFile,setFounderUploadFile]=useState(null);
+ const [founderLocalPreview,setFounderLocalPreview]=useState("");
+ useEffect(()=>{if(!founderUploadFile){setFounderLocalPreview("");return;}const url=URL.createObjectURL(founderUploadFile);setFounderLocalPreview(url);return()=>URL.revokeObjectURL(url);},[founderUploadFile]);
  const [studentSubject,setStudentSubject]=useState({group:"science",elective:"agriculture",fourthSubject:"agriculture",optionalId:"agriculture"});
 
  async function request(resource,opts){
@@ -690,6 +692,8 @@ export default function DashboardPortal() {
          <Field label="প্রতিষ্ঠাতার নাম"><input value={schoolProfiles.founderName} onChange={e=>setSchoolProfiles(v=>({...v,founderName:e.target.value}))} placeholder="প্রতিষ্ঠাতার পূর্ণ নাম লিখুন"/></Field>
          <Field label="পদবি"><input value={schoolProfiles.founderDesignation} onChange={e=>setSchoolProfiles(v=>({...v,founderDesignation:e.target.value}))} placeholder="প্রতিষ্ঠাতা"/></Field>
          <Field label="প্রতিষ্ঠাতার ছবি আপলোড (JPG, PNG, WebP; সর্বোচ্চ ৩ MB)"><input ref={founderPhotoUploadInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setFounderUploadFile(e.target.files?.[0]||null)}/></Field>
+         {founderUploadFile&&<p className="muted text-sm mb-0">নির্বাচিত ছবি: {founderUploadFile.name} · {(founderUploadFile.size/1024).toFixed(0)} KB</p>}
+         {founderLocalPreview&&<div className="grid gap-2"><span className="text-sm font-semibold">নির্বাচিত ছবির প্রিভিউ</span><img src={founderLocalPreview} alt="নির্বাচিত প্রতিষ্ঠাতার ছবি" className="max-w-xs w-full max-h-64 rounded-xl object-contain border"/></div>}
          <button type="button" className="btn justify-self-start" disabled={working||!founderUploadFile} onClick={()=>uploadSchoolPhoto("founderPhotoUrl")}><School size={15}/> প্রতিষ্ঠাতার ছবি আপলোড</button>
          <Field label="অথবা ছবির HTTPS লিংক"><input value={schoolProfiles.founderPhotoUrl} onChange={e=>setSchoolProfiles(v=>({...v,founderPhotoUrl:e.target.value}))} placeholder="https://..."/></Field>
          {schoolProfiles.founderPhotoUrl&&<img key={schoolProfiles.founderPhotoUrl} src={schoolProfiles.founderPhotoUrl} alt="প্রতিষ্ঠাতার ছবি" className="max-w-xs w-full rounded-xl object-cover" onError={e=>e.currentTarget.style.display="none"}/>}
