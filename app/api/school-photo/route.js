@@ -22,7 +22,8 @@ export async function POST(req) {
     if (Number(req.headers.get("content-length") || 0) > 3400000) return fail("ছবি ৩ MB-এর মধ্যে হতে হবে", 413);
 
     const form = await req.formData();
-    const slot = form.get("slot") === "photoUrl2" ? "photoUrl2" : "photoUrl";
+    const requestedSlot = String(form.get("slot") || "photoUrl");
+    const slot = ["photoUrl","photoUrl2","founderPhotoUrl"].includes(requestedSlot) ? requestedSlot : "photoUrl";
     const uploaded = form.get("file");
     if (!uploaded || typeof uploaded.arrayBuffer !== "function" || uploaded.size < 64 || uploaded.size > 3145728)
       return fail("JPG, PNG বা WebP ছবি দিন (সর্বোচ্চ ৩ MB)");
@@ -33,7 +34,7 @@ export async function POST(req) {
     const { photoUrl, imageId } = await uploadImageToImgBB({
       bytes,
       apiKey: process.env.IMGBB_API_KEY,
-      name: "hmrs-school-" + randomUUID() + "." + kind[0]
+      name: (slot === "founderPhotoUrl" ? "hmrs-founder-" : "hmrs-school-") + randomUUID() + "." + kind[0]
     });
 
     const now = new Date().toISOString();
@@ -42,7 +43,7 @@ export async function POST(req) {
       [slot]: photoUrl, [slot + "UpdatedAt"]: now
     }, { merge: true });
     await firestore.collection("audit").add({
-      actorUid: actor.uid, action: slot === "photoUrl2" ? "school.photo2.upload" : "school.photo.upload", target: "imgbb:" + imageId, at: now
+      actorUid: actor.uid, action: slot === "founderPhotoUrl" ? "school.founder-photo.upload" : slot === "photoUrl2" ? "school.photo2.upload" : "school.photo.upload", target: "imgbb:" + imageId, at: now
     });
     return json({ ok: true, photoUrl });
   } catch (e) { return handleError(e); }
