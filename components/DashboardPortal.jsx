@@ -730,7 +730,7 @@ function AdmissionApproval({item,mutate,busy,principal}){
  const [roll,setRoll]=useState(String(item.requestedRoll||"")),[phone,setPhone]=useState(item.studentPhone||item.fatherPhone||""),[pin,setPin]=useState("");
  const pinReady=item.pinConfigured||/^\d{5}$/.test(pin);
  return <div className="flex flex-wrap gap-3 mt-4 items-end">
-  <label className="field" style={{maxWidth:90}}>Roll <input value={roll} onChange={e=>setRoll(e.target.value)} inputMode="numeric" required/></label>
+  <label className="field" style={{maxWidth:150}}>সঠিক রোল নম্বর <input value={roll} onChange={e=>setRoll(toAsciiDigits(e.target.value).replace(/\\D/g,"").slice(0,4))} inputMode="numeric" placeholder="না থাকলে দিন" required/><small className="muted">আবেদনের রোল ভুল হলে সংশোধন করুন; না থাকলে নতুন রোল দিন।</small></label>
   <label className="field" style={{maxWidth:230}}>Login Phone <input type="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+8801712345678" required/></label>
   <label className="field" style={{maxWidth:190}}> {item.pinConfigured?"নতুন PIN (ঐচ্ছিক)":"শিক্ষার্থীর নতুন ৫ সংখ্যার PIN"}
    <input type="password" autoComplete="new-password" inputMode="numeric" maxLength={5} value={pin}
