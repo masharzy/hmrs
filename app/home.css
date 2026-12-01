@@ -321,3 +321,13 @@
 .hmrs-home-classes-left .hmrs-home-group span{padding:4px 9px;font-size:11px}
 @media(max-width:900px){.hmrs-home-classes-left{margin-top:22px}.hmrs-home-classes-left .hmrs-home-groups{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.hmrs-home-classes-left{margin-top:18px;padding:16px;border-radius:17px}.hmrs-home-classes-left .hmrs-home-class{flex-basis:48px;padding:10px 4px}.hmrs-home-classes-left .hmrs-home-class strong{font-size:20px}.hmrs-home-classes-left .hmrs-home-groups{grid-template-columns:1fr}.hmrs-home-classes-left .hmrs-home-group{padding:10px 12px}}
+
+
+/* Founder profile is the first content in the homepage hero, before the school description. */
+.hmrs-home-founder{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 auto 22px;padding:0 12px;text-align:center}
+.hmrs-home-founder-photo{display:grid;place-items:center;width:clamp(116px,15vw,164px);height:clamp(116px,15vw,164px);overflow:hidden;border:5px solid #fff;border-radius:50%;background:#e9edff;color:#2549e8;box-shadow:0 8px 26px #0e13301c}
+.hmrs-home-founder-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.hmrs-home-founder-copy>span{font-family:system-ui,sans-serif;font-size:10px;font-weight:800;letter-spacing:1.7px;color:#2549e8}
+.hmrs-home-founder-copy h2{margin:2px 0 0;font-size:clamp(15px,1.8vw,19px);font-weight:800;line-height:1.5}
+.hmrs-home-founder-copy p{margin:0;font-size:clamp(17px,2vw,22px);font-weight:800;color:#0e1330;line-height:1.5}
+@media(max-width:600px){.hmrs-home-founder{margin-bottom:16px}.hmrs-home-founder-photo{width:116px;height:116px}}
