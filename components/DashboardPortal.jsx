@@ -166,8 +166,9 @@ export default function DashboardPortal() {
  const [ledgerForm,setLedgerForm]=useState({type:"income",amount:"",grade:"6",description:""});
  const [photo,setPhoto]=useState(""),[photo2,setPhoto2]=useState(""),[subtitle,setSubtitle]=useState(""),[uploadFile,setUploadFile]=useState(null),[uploadFile2,setUploadFile2]=useState(null);
  const [staffGeofenceForm,setStaffGeofenceForm]=useState({latitude:"",longitude:"",radiusMeters:"150"});
- const [schoolProfiles,setSchoolProfiles]=useState({principalName:"",principalDesignation:"প্রধান শিক্ষক",principalPhotoUrl:"",assistantPrincipalName:"",assistantPrincipalDesignation:"সহকারী প্রধান শিক্ষক",assistantPrincipalPhotoUrl:"",staffManagerName:"",staffManagerDesignation:"স্টাফ ম্যানেজার",staffManagerPhotoUrl:""});
- const photoUploadInput=useRef(null),photo2UploadInput=useRef(null);
+ const [schoolProfiles,setSchoolProfiles]=useState({principalName:"",principalDesignation:"প্রধান শিক্ষক",principalPhotoUrl:"",assistantPrincipalName:"",assistantPrincipalDesignation:"সহকারী প্রধান শিক্ষক",assistantPrincipalPhotoUrl:"",staffManagerName:"",staffManagerDesignation:"স্টাফ ম্যানেজার",staffManagerPhotoUrl:"",founderName:"",founderDesignation:"প্রতিষ্ঠাতা",founderPhotoUrl:""});
+ const photoUploadInput=useRef(null),photo2UploadInput=useRef(null),founderPhotoUploadInput=useRef(null);
+ const [founderUploadFile,setFounderUploadFile]=useState(null);
  const [studentSubject,setStudentSubject]=useState({group:"science",elective:"agriculture",fourthSubject:"agriculture",optionalId:"agriculture"});
 
  async function request(resource,opts){
@@ -401,7 +402,7 @@ export default function DashboardPortal() {
   setMarkSubject(id);setMarkScores(resultMap[id]||{});
  }
  async function uploadSchoolPhoto(slot="photoUrl"){
-  const selectedFile=slot==="photoUrl2"?uploadFile2:uploadFile;
+  const selectedFile=slot==="photoUrl2"?uploadFile2:slot==="founderPhotoUrl"?founderUploadFile:uploadFile;
   if(!selectedFile)return;
   setWorking(true);setError("");setSuccess("");
   try{
@@ -411,8 +412,9 @@ export default function DashboardPortal() {
    const output=await response.json();
    if(!response.ok)throw Error(output.error||"Image upload failed");
    if(slot==="photoUrl2"){setPhoto2(output.photoUrl);setUploadFile2(null);if(photo2UploadInput.current)photo2UploadInput.current.value="";}
+   else if(slot==="founderPhotoUrl"){setSchoolProfiles(v=>({...v,founderPhotoUrl:output.photoUrl}));setFounderUploadFile(null);if(founderPhotoUploadInput.current)founderPhotoUploadInput.current.value="";}
    else{setPhoto(output.photoUrl);setUploadFile(null);if(photoUploadInput.current)photoUploadInput.current.value="";}
-   setSuccess(slot==="photoUrl2"?"দ্বিতীয় ছবি আপলোড করে হোমপেজে প্রকাশ করা হয়েছে।":"প্রথম ছবি আপলোড করে হোমপেজে প্রকাশ করা হয়েছে।");
+   setSuccess(slot==="founderPhotoUrl"?"প্রতিষ্ঠাতার ছবি আপলোড করে সংরক্ষণ করা হয়েছে।":slot==="photoUrl2"?"দ্বিতীয় ছবি আপলোড করে হোমপেজে প্রকাশ করা হয়েছে।":"প্রথম ছবি আপলোড করে হোমপেজে প্রকাশ করা হয়েছে।");
    await refresh(actor,date,examId,"settings",true);
   }catch(e){setError(e.message)}finally{setWorking(false)}
  }
@@ -682,6 +684,16 @@ export default function DashboardPortal() {
          <Field label="পদবি"><input value={schoolProfiles[key+"Designation"]} onChange={e=>setSchoolProfiles(v=>({...v,[key+"Designation"]:e.target.value}))}/></Field>
          <Field label="ছবির HTTPS লিংক"><input value={schoolProfiles[key+"PhotoUrl"]} onChange={e=>setSchoolProfiles(v=>({...v,[key+"PhotoUrl"]:e.target.value}))} placeholder="https://..."/></Field>
         </div>)}
+        <section className="panel p-4 grid gap-3">
+         <h3 className="font-bold">প্রতিষ্ঠাতার পরিচিতি</h3>
+         <p className="muted text-sm mb-0">প্রতিষ্ঠাতার নাম ও ছবি এখানে সংরক্ষণ করলে হোমপেজের প্রতিষ্ঠানের পরিচিতি অংশে প্রদর্শিত হবে।</p>
+         <Field label="প্রতিষ্ঠাতার নাম"><input value={schoolProfiles.founderName} onChange={e=>setSchoolProfiles(v=>({...v,founderName:e.target.value}))} placeholder="প্রতিষ্ঠাতার পূর্ণ নাম লিখুন"/></Field>
+         <Field label="পদবি"><input value={schoolProfiles.founderDesignation} onChange={e=>setSchoolProfiles(v=>({...v,founderDesignation:e.target.value}))} placeholder="প্রতিষ্ঠাতা"/></Field>
+         <Field label="প্রতিষ্ঠাতার ছবি আপলোড (JPG, PNG, WebP; সর্বোচ্চ ৩ MB)"><input ref={founderPhotoUploadInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setFounderUploadFile(e.target.files?.[0]||null)}/></Field>
+         <button type="button" className="btn justify-self-start" disabled={working||!founderUploadFile} onClick={()=>uploadSchoolPhoto("founderPhotoUrl")}><School size={15}/> প্রতিষ্ঠাতার ছবি আপলোড</button>
+         <Field label="অথবা ছবির HTTPS লিংক"><input value={schoolProfiles.founderPhotoUrl} onChange={e=>setSchoolProfiles(v=>({...v,founderPhotoUrl:e.target.value}))} placeholder="https://..."/></Field>
+         {schoolProfiles.founderPhotoUrl&&<img key={schoolProfiles.founderPhotoUrl} src={schoolProfiles.founderPhotoUrl} alt="প্রতিষ্ঠাতার ছবি" className="max-w-xs w-full rounded-xl object-cover" onError={e=>e.currentTarget.style.display="none"}/>}
+        </section>
         <section className="rounded-xl border p-4 grid gap-3">
          <h3 className="font-bold">শিক্ষক হাজিরার জন্য বিদ্যালয়ের GPS সীমানা</h3>
          <p className="muted text-sm mb-1">প্রধান শিক্ষক বিদ্যালয়ে অবস্থান করে নিচের বাটনে চাপুন। বর্তমান GPS স্থানটি বিদ্যালয়ের কেন্দ্র হিসেবে সংরক্ষিত হবে। এরপর নির্ধারিত ব্যাসার্ধের বাইরে থেকে আগমন/প্রস্থান হাজিরা গ্রহণ করা হবে না।</p>
