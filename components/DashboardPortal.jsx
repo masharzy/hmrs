@@ -99,19 +99,35 @@ function AttendanceContactActions({student,status}){
  </div>;
 }
 
-function PrincipalGuardianActions({student}){
+function PrincipalGuardianActions({student,request}){
  const [operator,setOperator]=useState("");
+ const [sending,setSending]=useState(false),[sendResult,setSendResult]=useState("");
  const phone=guardianMobile(student);
  if(!phone)return <span className="muted text-xs">অভিভাবকের নম্বর নেই</span>;
  const openSms=()=>{
   if(!operator)return;
   window.location.href="sms:"+phone+"?body="+encodeURIComponent(contactMessage(student,"contact"));
  };
+ const sendViaApi=async()=>{
+  const message=window.prompt("অভিভাবককে WhatsApp-এ পাঠানোর বার্তা লিখুন (সর্বোচ্চ ৯০০ অক্ষর):","");
+  if(!message||!message.trim())return;
+  if(!window.confirm("অভিভাবক এই নম্বরে বিদ্যালয়ের WhatsApp বার্তা পেতে সম্মতি দিয়েছেন—নিশ্চিত করে পাঠাবেন?"))return;
+  setSending(true);setSendResult("");
+  try{
+   const requestId=window.crypto?.randomUUID?.();
+   if(!requestId)throw new Error("এই ব্রাউজারে নিরাপদ Request ID তৈরি করা যাচ্ছে না।");
+   const result=await request("whatsapp.send",{body:{action:"whatsapp.principal.send",studentId:student.id,message:message.trim(),requestId}});
+   setSendResult(result.message||"WhatsApp API-তে পাঠানোর অনুরোধ গ্রহণ করা হয়েছে।");
+  }catch(error){setSendResult(error.message||"বার্তা পাঠানো যায়নি।")}
+  finally{setSending(false)}
+ };
  return <div className="grid gap-2 min-w-[150px]">
   <div className="inline-actions">
-   <a className="btn sm" href={phoneLink(student,"contact")} target="_blank" rel="noopener noreferrer"><MessageCircle size={14}/> WhatsApp</a>
+   <a className="btn sm" href={phoneLink(student,"contact")} target="_blank" rel="noopener noreferrer"><MessageCircle size={14}/> WhatsApp খুলুন</a>
+   <button type="button" className="btn sm primary" disabled={sending} onClick={sendViaApi}><Send size={14}/> {sending?"পাঠানো হচ্ছে…":"API দিয়ে পাঠান"}</button>
    <a className="btn sm" href={"tel:"+phone}><Phone size={14}/> Call</a>
   </div>
+  {sendResult&&<p role="status" className="muted text-xs mb-0">{sendResult}</p>}
   <label className="text-xs muted">SMS-এর জন্য SIM/অপারেটর
    <select className="mt-1 w-full" value={operator} onChange={e=>setOperator(e.target.value)}>
     <option value="">অপারেটর নির্বাচন করুন</option>
@@ -502,7 +518,7 @@ export default function DashboardPortal() {
          <td>{formatClassEnglish(toAsciiDigits(s.grade),s.group)}</td>
          <td>{toAsciiDigits(s.roll)}</td><td>BDT  {toAsciiDigits(s.due||0)}</td>
          <td><div className="inline-actions"><button className="btn sm" onClick={()=>{chooseStudent(s.id);window.history.pushState(null,"","/dashboard/marks")}}><FilePenLine size={14}/> Marks</button>
-          <>{actor.role==="principal"&&<PrincipalGuardianActions student={s}/>}
+          <>{actor.role==="principal"&&<PrincipalGuardianActions student={s} request={request}/>}
            <button className="btn sm" onClick={()=>setEditing({type:"student",item:s})}><Pencil size={14}/> Edit</button>
            {pendingByStudent.get(s.id)&&<button className="btn sm" onClick={()=>setActiveApplicationId(pendingByStudent.get(s.id).id)}>Application</button>}
            {actor.role==="principal"&&<button className="btn sm" onClick={()=>setPromoting({student:s})}><ArrowUpCircle size={14}/> {Number(s.grade)>=10?(s.boardPromoted?"Board ✓":"Promote to Board"):"Promote"}</button>}
@@ -514,7 +530,7 @@ export default function DashboardPortal() {
             onClick={()=>setEditing({type:"student",item:s})}><AlertTriangle size={15}/> Incomplete Information</button>}
            <p className="muted text-xs mt-1">{formatClassEnglish(toAsciiDigits(s.grade),s.group)} · Roll {toAsciiDigits(s.roll)} · Dues BDT  {toAsciiDigits(s.due||0)}</p>
          <div className="inline-actions mt-3"><button className="btn sm" onClick={()=>{chooseStudent(s.id);window.history.pushState(null,"","/dashboard/marks")}}><FilePenLine size={14}/> Marks</button>
-          <>{actor.role==="principal"&&<PrincipalGuardianActions student={s}/>}
+          <>{actor.role==="principal"&&<PrincipalGuardianActions student={s} request={request}/>}
            <button className="btn sm" onClick={()=>setEditing({type:"student",item:s})}><Pencil size={14}/> Edit</button>
            {actor.role==="principal"&&<button className="btn sm" onClick={()=>setPromoting({student:s})}><ArrowUpCircle size={14}/> {Number(s.grade)>=10?(s.boardPromoted?"Board ✓":"Promote to Board"):"Promote"}</button>}
            {actor.role==="principal"&&<button className="btn sm danger" onClick={()=>setDeleting(s)}><Trash2 size={14}/> Delete</button>}</></div>
