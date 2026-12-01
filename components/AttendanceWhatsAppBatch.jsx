@@ -51,7 +51,7 @@ export default function AttendanceWhatsAppBatch({ students = [], date }) {
   }
 
   function openSmsFallback() {
-    if (!item) return;
+    if (!item || !operators[item.student.id]) return;
     window.location.href = smsUrl(item.student, date);
     setFallbackOpened(true);
   }
@@ -98,7 +98,7 @@ export default function AttendanceWhatsAppBatch({ students = [], date }) {
             <button type="button" className="btn primary" onClick={() => openWhatsApp(current)}>
               <MessageCircle size={15}/> WhatsApp আবার খুলুন
             </button>
-            <button type="button" className="btn" onClick={openSmsFallback}>
+            <button type="button" className="btn" disabled={!operators[item.student.id]} onClick={openSmsFallback}>
               <Smartphone size={15}/> WhatsApp হয়নি—SMS পাঠান
             </button>
           </div>
@@ -118,7 +118,7 @@ export default function AttendanceWhatsAppBatch({ students = [], date }) {
             <span>{student.name} · {toAsciiDigits(student.grade)} / {toAsciiDigits(student.roll)}</span>
             {phone ? <span className="flex flex-wrap items-center gap-2">
               <a className="btn sm" href={whatsappUrl(student,date)} target="_blank" rel="noopener noreferrer"><MessageCircle size={14}/> WhatsApp</a>
-              <a className="btn sm" href={smsUrl(student,date)}><Smartphone size={14}/> SMS</a>
+              <button type="button" className="btn sm" disabled={!operators[student.id]} onClick={()=>{window.location.href=smsUrl(student,date)}}><Smartphone size={14}/> SMS</button>
               <a className="btn sm" href={"tel:"+phone}><Phone size={14}/> Call</a>
               <select aria-label={student.name+" SMS SIM"} value={operators[student.id]||""} onChange={e=>setOperators(old=>({...old,[student.id]:e.target.value}))}>
                 <option value="">SIM/অপারেটর</option>
