@@ -6,6 +6,7 @@ import { admissionSchema } from "../../../lib/admission-schema";
 import {storedAdmissionSession} from "../../../lib/admission-session.js";
 import { normalizeStudentEdit } from "../../../lib/student-admin";
 import { sendAbsenceNotification } from "../../../lib/absence-notifications.js";
+import { sendPrincipalWhatsApp } from "../../../lib/whatsapp-messaging.js";
 import { getSubjects, getStudentSubjects, fourthSubjectSelection, selectedFourthSubject } from "../../../lib/academic";
 import { getDashboardData, getDashboardSummary } from "../../../lib/dashboard-data";
 import { normalizeRoutine } from "../../../lib/routines.js";
@@ -323,6 +324,47 @@ export async function POST(req) {
     const body = await req.json();
     const action = cleanText(body.action, 60);
     const store = db();
+    if(action==="whatsapp.principal.send"){
+      needRole(actor,["principal"]);
+      const studentId=cleanText(body.studentId,100);
+      const message=String(body.message||"").replace(/\\u0000/g,"").trim();
+      const requestId=cleanText(body.requestId,80);
+      if(!studentId||studentId.includes("/")||!message||message.length>900)
+        return fail("শিক্ষার্থী নির্বাচন করুন এবং ৯০০ অক্ষরের মধ্যে বার্তা লিখুন");
+      if(!/^[A-Za-z0-9_-]{12,80}$/.test(requestId))
+        return fail("বার্তার অনুরোধ আইডি সঠিক নয়");
+      const student=await studentFor(actor,studentId);
+      const phoneValues=[student.fatherPhone,student.motherPhone];
+      let phone="";
+      for(const value of phoneValues){
+        const digits=String(value||"").replace(/\\D/g,"");
+        if(/^01[3-9]\\d{8}$/.test(digits)){phone="88"+digits;break;}
+        if(/^8801[3-9]\\d{8}$/.test(digits)){phone=digits;break;}
+        if(/^1[3-9]\\d{8}$/.test(digits)){phone="880"+digits;break;}
+      }
+      if(!phone)return fail("অভিভাবকের বৈধ বাংলাদেশি মোবাইল নম্বর পাওয়া যায়নি",409);
+      const logRef=store.collection("whatsappMessageLogs").doc(requestId);
+      const claim=await store.runTransaction(async tx=>{
+        const old=await tx.get(logRef);
+        if(old.exists)return false;
+        tx.create(logRef,{
+          studentId,studentName:String(student.name||""),grade:String(student.grade||""),
+          roll:String(student.roll||""),phoneLast4:phone.slice(-4),message,
+          status:"sending",sentBy:actor.uid,createdAt:iso()
+        });
+        return true;
+      });
+      if(!claim)return fail("এই বার্তার অনুরোধটি আগেই প্রক্রিয়া করা হয়েছে। নতুন করে পাঠাতে আবার বাটনে চাপুন।",409);
+      try{
+        const sent=await sendPrincipalWhatsApp({phone,student,message});
+        await logRef.set({status:"submitted",providerMessageId:sent.messageId||null,submittedAt:iso()},{merge:true});
+        await audit(actor,action,requestId);
+        return json({ok:true,status:"submitted",message:"Meta WhatsApp API বার্তাটি গ্রহণ করেছে। ডেলিভারি নিশ্চিত হতে কিছু সময় লাগতে পারে।"});
+      }catch(error){
+        await logRef.set({status:"failed",error:String(error?.message||"WhatsApp API request failed").slice(0,400),failedAt:iso()},{merge:true});
+        throw Object.assign(Error(error?.message||"WhatsApp বার্তা পাঠানো যায়নি"),{status:error?.status||502});
+      }
+    }
     if(action==="account.pin.reset"){
       needRole(actor,["principal","assistant_principal","staff_manager"]);
       const uid=cleanText(body.uid,128),pin=normalizePin(body.pin);
