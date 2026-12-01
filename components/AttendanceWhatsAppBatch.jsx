@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { MessageCircle, ChevronRight, Users, AlertTriangle, Smartphone } from "lucide-react";
+import { MessageCircle, ChevronRight, Users, AlertTriangle, Smartphone, Phone } from "lucide-react";
 import { toAsciiDigits } from "../lib/bangla-numbers";
 
 function guardianPhone(student) {
@@ -36,6 +36,7 @@ export default function AttendanceWhatsAppBatch({ students = [], date }) {
   const [active, setActive] = useState(false);
   const [current, setCurrent] = useState(0);
   const [fallbackOpened, setFallbackOpened] = useState(false);
+  const [operators, setOperators] = useState({});
   const queue = useMemo(() => students.map(student => ({ student, phone: guardianPhone(student) })), [students]);
   const ready = queue.filter(item => item.phone);
   const missing = queue.filter(item => !item.phone);
@@ -87,6 +88,12 @@ export default function AttendanceWhatsAppBatch({ students = [], date }) {
         </> : <>
           <p className="font-semibold">অভিভাবক: {item.student.name} · শ্রেণি {toAsciiDigits(item.student.grade)} · রোল {toAsciiDigits(item.student.roll)}</p>
           <p className="muted text-xs mt-1">প্রগতি: {toAsciiDigits(current + 1)} / {toAsciiDigits(ready.length)}। প্রথমে WhatsApp-এ বার্তা পাঠান। পাঠানো সম্ভব না হলে SMS বিকল্প ব্যবহার করুন।</p>
+          <label className="field mt-3">SMS পাঠানোর SIM/অপারেটর
+            <select value={operators[item.student.id]||""} onChange={e=>setOperators(old=>({...old,[item.student.id]:e.target.value}))}>
+              <option value="">ফোনে SIM নির্বাচন করুন</option>
+              {["গ্রামীণফোন","রবি","বাংলালিংক","এয়ারটেল","টেলিটক"].map(name=><option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
           <div className="flex flex-wrap gap-2 mt-3">
             <button type="button" className="btn primary" onClick={() => openWhatsApp(current)}>
               <MessageCircle size={15}/> WhatsApp আবার খুলুন
@@ -109,9 +116,14 @@ export default function AttendanceWhatsAppBatch({ students = [], date }) {
         <ul className="mt-2 grid gap-2">
           {queue.map(({student,phone}) => <li key={student.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>{student.name} · {toAsciiDigits(student.grade)} / {toAsciiDigits(student.roll)}</span>
-            {phone ? <span className="flex flex-wrap gap-2">
+            {phone ? <span className="flex flex-wrap items-center gap-2">
               <a className="btn sm" href={whatsappUrl(student,date)} target="_blank" rel="noopener noreferrer"><MessageCircle size={14}/> WhatsApp</a>
               <a className="btn sm" href={smsUrl(student,date)}><Smartphone size={14}/> SMS</a>
+              <a className="btn sm" href={"tel:"+phone}><Phone size={14}/> Call</a>
+              <select aria-label={student.name+" SMS SIM"} value={operators[student.id]||""} onChange={e=>setOperators(old=>({...old,[student.id]:e.target.value}))}>
+                <option value="">SIM/অপারেটর</option>
+                {["গ্রামীণফোন","রবি","বাংলালিংক","এয়ারটেল","টেলিটক"].map(name=><option key={name} value={name}>{name}</option>)}
+              </select>
             </span> : <span className="muted text-xs">নম্বর নেই</span>}
           </li>)}
         </ul>

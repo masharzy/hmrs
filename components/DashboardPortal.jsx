@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
-import { ArrowUpCircle, Bell, BookOpen, CalendarCheck2, CalendarDays, ClipboardCheck, CreditCard, FilePenLine, FileText, GraduationCap, LayoutDashboard, LogOut, MessageCircle, Printer, RefreshCw, School, Settings, ShieldCheck, Users, Wallet, Check, X, Plus, Send, Search, UserPlus, LockKeyhole, Pencil, Trash2, Menu, ChevronLeft, ChevronRight, AlertTriangle, MapPin } from "lucide-react";
+import { ArrowUpCircle, Bell, BookOpen, CalendarCheck2, CalendarDays, ClipboardCheck, CreditCard, FilePenLine, FileText, GraduationCap, LayoutDashboard, LogOut, MessageCircle, Printer, RefreshCw, School, Settings, ShieldCheck, Users, Wallet, Check, X, Plus, Send, Search, UserPlus, LockKeyhole, Pencil, Trash2, Menu, ChevronLeft, ChevronRight, AlertTriangle, MapPin, Phone, Smartphone } from "lucide-react";
 import { firebaseAuth } from "../lib/firebase-client";
 import { evaluateTranscript, getSubjects,FOURTH_SUBJECT_OPTIONS,fourthSubjectSelection,selectedFourthSubject } from "../lib/academic";
 import dynamic from "next/dynamic";
@@ -58,12 +58,46 @@ const Field=({label,children})=><label className="field">{label}{children}</labe
 const Input=({value,onChange,placeholder="",type="text",min,step,required=true,...rest})=><input type={type==="number"?"text":type} inputMode={type==="number"?"decimal":undefined} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} min={min} step={step} required={required} {...rest}/>;
 const Select=({value,onChange,choices})=><select value={value} onChange={e=>onChange(e.target.value)}>{choices.map(([v,label])=><option key={v} value={v}>{label}</option>)}</select>;
 const gradeChoices=[6,7,8,9,10].map(g=>[String(g),enGrade(g)]);
-const phoneLink=(student,status)=>{
- const phone=toAsciiDigits(student.fatherPhone||student.motherPhone||"").replace(/[^0-9]/g,"");
- const intl=phone.startsWith("0")?"88"+phone:phone;
- const message="সম্মানিত অভিভাবক, "+student.name+" (শ্রেণি "+toAsciiDigits(student.grade)+", রোল "+toAsciiDigits(student.roll)+") আজ "+(status==="absent"?"বিদ্যালয়ে অনুপস্থিত":"অনুমতি ছাড়া বিদ্যালয় ত্যাগ করেছে")+"। অনুগ্রহ করে বিদ্যালয়ের সঙ্গে যোগাযোগ করুন। — হাজী মতিউর রহমান সরকার উচ্চ বিদ্যালয়";
- return "https://wa.me/"+intl+"?text="+encodeURIComponent(message);
+const guardianMobile=student=>{
+ for(const value of [student?.fatherPhone,student?.motherPhone]){
+  const raw=toAsciiDigits(String(value||"")).replace(/[^0-9]/g,"");
+  if(/^01[3-9][0-9]{8}$/.test(raw))return raw;
+  if(/^8801[3-9][0-9]{8}$/.test(raw))return "0"+raw.slice(3);
+  if(/^1[3-9][0-9]{8}$/.test(raw))return "0"+raw;
+ }
+ return "";
 };
+const contactMessage=(student,status)=>{
+ const situation=status==="absent"?"আজ বিদ্যালয়ে অনুপস্থিত":status==="left_early"?"আজ অনুমতি ছাড়া বিদ্যালয় ত্যাগ করেছে":"হাজিরা সংক্রান্ত বিষয়ে";
+ return "সম্মানিত অভিভাবক, "+student.name+" (শ্রেণি "+toAsciiDigits(student.grade)+", রোল "+toAsciiDigits(student.roll)+") "+situation+"। অনুগ্রহ করে বিদ্যালয়ের সঙ্গে যোগাযোগ করুন। — হাজী মতিউর রহমান সরকার উচ্চ বিদ্যালয়";
+};
+const phoneLink=(student,status)=>{
+ const phone=guardianMobile(student).replace(/^0/,"88");
+ return phone?"https://wa.me/"+phone+"?text="+encodeURIComponent(contactMessage(student,status)):"#";
+};
+const smsLink=(student,status)=>{
+ const phone=guardianMobile(student);
+ return phone?"sms:"+phone+"?body="+encodeURIComponent(contactMessage(student,status)):"#";
+};
+function AttendanceContactActions({student,status}){
+ const [operator,setOperator]=useState("");
+ const phone=guardianMobile(student);
+ if(!phone)return <span className="muted text-xs">অভিভাবকের নম্বর নেই</span>;
+ return <div className="grid gap-2 min-w-[150px]">
+  {status==="absent"&&<label className="text-xs muted">SMS পাঠানোর SIM/অপারেটর
+   <select className="mt-1 w-full" value={operator} onChange={e=>setOperator(e.target.value)}>
+    <option value="">ফোনে SIM নির্বাচন করুন</option>
+    {["গ্রামীণফোন","রবি","বাংলালিংক","এয়ারটেল","টেলিটক"].map(name=><option key={name} value={name}>{name}</option>)}
+   </select>
+  </label>}
+  <div className="inline-actions">
+   <a className="btn sm" href={phoneLink(student,status)} target="_blank" rel="noopener noreferrer"><MessageCircle size={14}/> WhatsApp</a>
+   {status==="absent"&&<a className="btn sm" href={smsLink(student,status)}><Smartphone size={14}/> SMS</a>}
+   <a className="btn sm" href={"tel:"+phone}><Phone size={14}/> Call</a>
+  </div>
+  {status==="absent"&&<p className="muted text-xs mb-0">{operator?operator+" SIM নির্বাচিত":"SMS পাঠানোর SIM নির্বাচন করুন"}। SMS অ্যাপে Send চাপুন; প্রয়োজনে ফোনের SIM chooser থেকে SIM বেছে নিন।</p>}
+ </div>;
+}
 export default function DashboardPortal() {
  const router=useRouter(),pathname=usePathname();
  const tab=pathname?.split("/")[2]||"overview";
@@ -502,7 +536,7 @@ export default function DashboardPortal() {
          return <tr key={s.id}><td>{toAsciiDigits((visiblePage-1)*25+i+1)}</td><td className="font-bold">{s.name}</td><td>{toAsciiDigits(s.grade)} / {toAsciiDigits(s.roll)}</td>
           <td><span className={"chip "+(record?.status==="absent"||record?.status==="left_early"?"red":"")}>{statusNames[record?.status]||"Not Marked"}</span></td>
           <td><div className="inline-actions">{[["present","Present"],["absent","Absent"],["left_early","Left Early"]].map(([v,l])=><button disabled={working||changingDate} key={v} className={"btn sm "+(record?.status===v?"primary":"")} onClick={()=>mutate("attendance.set",{studentId:s.id,date,status:v})}>{l}</button>)}</div></td>
-          <td>{record&&record.status!=="present"&&<a className="btn sm" target="_blank" rel="noopener noreferrer" href={phoneLink(s,record.status)}><MessageCircle size={15}/> WhatsApp</a>}</td>
+          <td><AttendanceContactActions student={s} status={record?.status}/></td>
          </tr>})}</tbody></table>{!filtered.length&&<p className="empty">No students found.</p>}</div>
         <div className="dashboard-mobile-records">{pageItems.map(s=>{
           const record=attendanceByStudent.get(s.id);
@@ -510,7 +544,7 @@ export default function DashboardPortal() {
            <div className="flex justify-between items-center gap-2"><div><b>{s.name}</b><p className="muted text-xs mt-1">{formatClassEnglish(toAsciiDigits(s.grade),s.group)} · Roll {toAsciiDigits(s.roll)}</p></div>
             <span className={"chip "+(record?.status==="absent"||record?.status==="left_early"?"red":"")}>{statusNames[record?.status]||"Not Marked"}</span></div>
            <div className="inline-actions mt-3">{[["present","Present"],["absent","Absent"],["left_early","Left Early"]].map(([v,l])=><button disabled={working||changingDate} key={v} className={"btn sm "+(record?.status===v?"primary":"")} onClick={()=>mutate("attendance.set",{studentId:s.id,date,status:v})}>{l}</button>)}
-            {record&&record.status!=="present"&&<a className="btn sm" target="_blank" rel="noopener noreferrer" href={phoneLink(s,record.status)}><MessageCircle size={15}/> WhatsApp</a>}</div>
+            <AttendanceContactActions student={s} status={record?.status}/></div>
           </div>;
         })}</div>
         <Pager total={filtered.length} page={visiblePage} size={25} onChange={setPage}/>
