@@ -59,10 +59,12 @@ const Input=({value,onChange,placeholder="",type="text",min,step,required=true,.
 const Select=({value,onChange,choices})=><select value={value} onChange={e=>onChange(e.target.value)}>{choices.map(([v,label])=><option key={v} value={v}>{label}</option>)}</select>;
 const gradeChoices=[6,7,8,9,10].map(g=>[String(g),enGrade(g)]);
 const guardianMobile=student=>{
- const raw=toAsciiDigits(student?.fatherPhone||student?.motherPhone||"").replace(/[^0-9]/g,"");
- if(/^01[3-9][0-9]{8}$/.test(raw))return raw;
- if(/^8801[3-9][0-9]{8}$/.test(raw))return "0"+raw.slice(3);
- if(/^1[3-9][0-9]{8}$/.test(raw))return "0"+raw;
+ for(const value of [student?.fatherPhone,student?.motherPhone]){
+  const raw=toAsciiDigits(String(value||"")).replace(/[^0-9]/g,"");
+  if(/^01[3-9][0-9]{8}$/.test(raw))return raw;
+  if(/^8801[3-9][0-9]{8}$/.test(raw))return "0"+raw.slice(3);
+  if(/^1[3-9][0-9]{8}$/.test(raw))return "0"+raw;
+ }
  return "";
 };
 const contactMessage=(student,status)=>{
