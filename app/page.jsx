@@ -72,6 +72,6 @@ export default function Home(){
   </div>
    </div>
   </div></section>
-  
+  <HomeDonors/>
  </main><SiteFooter/></>;
 }
