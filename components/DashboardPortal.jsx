@@ -692,7 +692,7 @@ export default function DashboardPortal() {
           <button type="button" className="btn justify-self-start" disabled={working||!donor._file} onClick={()=>uploadDonorPhoto(donor.id,donor._file)}><School size={15}/> ছবি আপলোড করুন</button>
          </section>)}
          {!donors.length&&<p className="muted mb-0">এখনো কোনো দাতা সদস্য যোগ করা হয়নি।</p>}
-         <button type="button" className="btn primary justify-self-start" disabled={working} onClick={()=>mutate("settings.update",{donors:donors.map(({id,category,name,description,photoUrl})=>({id,category,name,description,photoUrl}))})}>দাতা সদস্যদের তথ্য সংরক্ষণ</button>
+         <button type="button" className="btn primary justify-self-start" disabled={working} onClick={()=>mutate("settings.update",{photoUrl:photo,photoUrl2:photo2,subtitle,...schoolProfiles,staffGeofenceLatitude:staffGeofenceForm.latitude,staffGeofenceLongitude:staffGeofenceForm.longitude,staffGeofenceRadiusMeters:staffGeofenceForm.radiusMeters,donors:donors.map(({id,category,name,description,photoUrl})=>({id,category,name,description,photoUrl}))})}>দাতা সদস্যদের তথ্য সংরক্ষণ</button>
         </div></>}
         
        {tab==="accounts"&&<>{["principal","assistant_principal"].includes(actor.role)&&<AccountManager actor={actor} request={request} working={working} mutate={mutate} error={error}/>}<AccountPinReset/></>}
