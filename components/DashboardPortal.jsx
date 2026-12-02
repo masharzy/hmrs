@@ -169,6 +169,7 @@ export default function DashboardPortal() {
  const [schoolProfiles,setSchoolProfiles]=useState({principalName:"",principalDesignation:"প্রধান শিক্ষক",principalPhotoUrl:"",assistantPrincipalName:"",assistantPrincipalDesignation:"সহকারী প্রধান শিক্ষক",assistantPrincipalPhotoUrl:"",staffManagerName:"",staffManagerDesignation:"স্টাফ ম্যানেজার",staffManagerPhotoUrl:"",founderName:"",founderDesignation:"প্রতিষ্ঠাতা",founderPhotoUrl:""});
  const photoUploadInput=useRef(null),photo2UploadInput=useRef(null),founderPhotoUploadInput=useRef(null);
  const [founderUploadFile,setFounderUploadFile]=useState(null);
+ const [donors,setDonors]=useState([]);
  const [founderLocalPreview,setFounderLocalPreview]=useState("");
  useEffect(()=>{if(!founderUploadFile){setFounderLocalPreview("");return;}const url=URL.createObjectURL(founderUploadFile);setFounderLocalPreview(url);return()=>URL.revokeObjectURL(url);},[founderUploadFile]);
  const [studentSubject,setStudentSubject]=useState({group:"science",elective:"agriculture",fourthSubject:"agriculture",optionalId:"agriculture"});
