@@ -330,4 +330,4 @@
 .hmrs-home-founder-copy>span{font-family:system-ui,sans-serif;font-size:10px;font-weight:800;letter-spacing:1.7px;color:#2549e8}
 .hmrs-home-founder-copy h2{margin:2px 0 0;font-size:clamp(15px,1.8vw,19px);font-weight:800;line-height:1.5}
 .hmrs-home-founder-copy p{margin:0;font-size:clamp(17px,2vw,22px);font-weight:800;color:#0e1330;line-height:1.5}
-@media(max-width:600px){.hmrs-home-founder{margin-bottom:18px}.hmrs-home-founder-photo{width:190px;height:190px;border-width:6px}}
+@media(max-width:600px){.hmrs-home-founder{margin-bottom:18px}.hmrs-home-founder-photo{width:220px;height:220px;border-width:6px}}
