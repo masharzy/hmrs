@@ -759,6 +759,19 @@ export async function POST(req) {
       for(const key of ["principalName","principalDesignation","assistantPrincipalName","assistantPrincipalDesignation","staffManagerName","staffManagerDesignation","founderName","founderDesignation"])
         values[key]=cleanText(body[key],350);
       // Keep the full public school description instead of silently truncating it with short profile fields.
+      if(body.donors!==undefined){
+        if(!Array.isArray(body.donors)||body.donors.length>50)return fail("সর্বোচ্চ ৫০ জন দাতা সদস্য যোগ করা যাবে");
+        values.donors=body.donors.map((item,index)=>{
+          const id=cleanText(item?.id,80);
+          const category=["স্থায়ী দাতা","প্রতিষ্ঠাকালীন দাতা সদস্য"].includes(item?.category)?item.category:"স্থায়ী দাতা";
+          const name=cleanText(item?.name,250);
+          const description=cleanText(item?.description,1200);
+          const photoUrl=cleanText(item?.photoUrl,1000);
+          if(!id||!name)return fail("দাতা সদস্য "+(index+1)+"-এর নাম ও আইডি আবশ্যক");
+          if(photoUrl&&!/^https:\/\/[^\s]+$/i.test(photoUrl))return fail("দাতা সদস্যের ছবির HTTPS লিংক সঠিক নয়");
+          return {id,category,name,description,photoUrl};
+        });
+      }
       values.subtitle=cleanText(body.subtitle,3000);
       const rawLat=body.staffGeofenceLatitude,rawLon=body.staffGeofenceLongitude;
       const lat=rawLat===""||rawLat===null||rawLat===undefined?null:Number(rawLat);

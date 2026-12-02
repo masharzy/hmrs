@@ -52,7 +52,7 @@ const roles={
  class_teacher: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির আবেদন ও হিসাব",CalendarDays],["exams","Exams",GraduationCap],["marks","Marks",FilePenLine],["finance","Class Accounts",Wallet],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
  assistant_principal: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির হিসাব",CalendarDays],["exams","Exams",GraduationCap],["marks","Marks",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts & PIN Reset",ShieldCheck],["security","Login Security",LockKeyhole],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
  staff_manager: [["overview","Overview",LayoutDashboard],["admissions","ভর্তি অনুমোদন",ClipboardCheck],["accounts","PIN Reset",ShieldCheck],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
- principal: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির হিসাব",CalendarDays],["exams","Exams",GraduationCap],["marks","Marks",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts",ShieldCheck],["security","Login Security",LockKeyhole],["settings","Website Settings",Settings],["profile","নিজের PIN পরিবর্তন",LockKeyhole]]
+ principal: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির হিসাব",CalendarDays],["exams","Exams",GraduationCap],["marks","Marks",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts",ShieldCheck],["security","Login Security",LockKeyhole],["settings","Website Settings",Settings],["donors","দাতা সদস্য",UserPlus],["profile","নিজের PIN পরিবর্তন",LockKeyhole]]
 };
 const Field=({label,children})=><label className="field">{label}{children}</label>;
 const Input=({value,onChange,placeholder="",type="text",min,step,required=true,...rest})=><input type={type==="number"?"text":type} inputMode={type==="number"?"decimal":undefined} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} min={min} step={step} required={required} {...rest}/>;
@@ -169,6 +169,7 @@ export default function DashboardPortal() {
  const [schoolProfiles,setSchoolProfiles]=useState({principalName:"",principalDesignation:"প্রধান শিক্ষক",principalPhotoUrl:"",assistantPrincipalName:"",assistantPrincipalDesignation:"সহকারী প্রধান শিক্ষক",assistantPrincipalPhotoUrl:"",staffManagerName:"",staffManagerDesignation:"স্টাফ ম্যানেজার",staffManagerPhotoUrl:"",founderName:"",founderDesignation:"প্রতিষ্ঠাতা",founderPhotoUrl:""});
  const photoUploadInput=useRef(null),photo2UploadInput=useRef(null),founderPhotoUploadInput=useRef(null);
  const [founderUploadFile,setFounderUploadFile]=useState(null);
+ const [donors,setDonors]=useState([]);
  const [founderLocalPreview,setFounderLocalPreview]=useState("");
  useEffect(()=>{if(!founderUploadFile){setFounderLocalPreview("");return;}const url=URL.createObjectURL(founderUploadFile);setFounderLocalPreview(url);return()=>URL.revokeObjectURL(url);},[founderUploadFile]);
  const [studentSubject,setStudentSubject]=useState({group:"science",elective:"agriculture",fourthSubject:"agriculture",optionalId:"agriculture"});
@@ -198,7 +199,7 @@ export default function DashboardPortal() {
    if(cached.profile)setProfile(cached.profile);
    if(cached.data){
     setData(old=>({...old,...cached.data}));
-    if(cached.data.settings){setPhoto(cached.data.settings.photoUrl||"");setPhoto2(cached.data.settings.photoUrl2||"");setSubtitle(cached.data.settings.subtitle||"");setStaffGeofenceForm({latitude:cached.data.settings.staffGeofenceLatitude??"",longitude:cached.data.settings.staffGeofenceLongitude??"",radiusMeters:String(cached.data.settings.staffGeofenceRadiusMeters||150)});setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,cached.data.settings[k]||old[k]]))}))}
+    if(cached.data.settings){setPhoto(cached.data.settings.photoUrl||"");setPhoto2(cached.data.settings.photoUrl2||"");setSubtitle(cached.data.settings.subtitle||"");setStaffGeofenceForm({latitude:cached.data.settings.staffGeofenceLatitude??"",longitude:cached.data.settings.staffGeofenceLongitude??"",radiusMeters:String(cached.data.settings.staffGeofenceRadiusMeters||150)});setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,cached.data.settings[k]||old[k]]))}));setDonors(Array.isArray(cached.data.settings.donors)?cached.data.settings.donors:[])}
    }
    return;
   }
@@ -215,7 +216,7 @@ export default function DashboardPortal() {
     if(r.profile)setProfile(r.profile);
     if(r.data){
      setData(old=>({...old,...r.data}));
-     if(r.data.settings){setPhoto(r.data.settings.photoUrl||"");setPhoto2(r.data.settings.photoUrl2||"");setSubtitle(r.data.settings.subtitle||"");setStaffGeofenceForm({latitude:r.data.settings.staffGeofenceLatitude??"",longitude:r.data.settings.staffGeofenceLongitude??"",radiusMeters:String(r.data.settings.staffGeofenceRadiusMeters||150)});setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,r.data.settings[k]||old[k]]))}))}
+     if(r.data.settings){setPhoto(r.data.settings.photoUrl||"");setPhoto2(r.data.settings.photoUrl2||"");setSubtitle(r.data.settings.subtitle||"");setStaffGeofenceForm({latitude:r.data.settings.staffGeofenceLatitude??"",longitude:r.data.settings.staffGeofenceLongitude??"",radiusMeters:String(r.data.settings.staffGeofenceRadiusMeters||150)});setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,r.data.settings[k]||old[k]]))}));setDonors(Array.isArray(r.data.settings.donors)?r.data.settings.donors:[])}
     }
    }
   }finally{if(loadSequence.current===seq)setLoadingSection(false);if(activeRouteRequest.current===controller)activeRouteRequest.current=null}
@@ -237,7 +238,7 @@ export default function DashboardPortal() {
     if(p.profile)setProfile(p.profile);
     if(p.data){
      setData(old=>({...old,...p.data}));
-     if(p.data.settings){setPhoto(p.data.settings.photoUrl||"");setPhoto2(p.data.settings.photoUrl2||"");setSubtitle(p.data.settings.subtitle||"");setStaffGeofenceForm({latitude:p.data.settings.staffGeofenceLatitude??"",longitude:p.data.settings.staffGeofenceLongitude??"",radiusMeters:String(p.data.settings.staffGeofenceRadiusMeters||150)});setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,p.data.settings[k]||old[k]]))}))}
+     if(p.data.settings){setPhoto(p.data.settings.photoUrl||"");setPhoto2(p.data.settings.photoUrl2||"");setSubtitle(p.data.settings.subtitle||"");setStaffGeofenceForm({latitude:p.data.settings.staffGeofenceLatitude??"",longitude:p.data.settings.staffGeofenceLongitude??"",radiusMeters:String(p.data.settings.staffGeofenceRadiusMeters||150)});setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,p.data.settings[k]||old[k]]))}));setDonors(Array.isArray(p.data.settings.donors)?p.data.settings.donors:[])}
     }
     routeCache.current.set(routeKey(tab,date,examId),{profile:p.profile,data:p.data});
     loadedRoutes.current.add(routeKey(tab,date,examId));
@@ -418,6 +419,19 @@ export default function DashboardPortal() {
    else{setPhoto(output.photoUrl);setUploadFile(null);if(photoUploadInput.current)photoUploadInput.current.value="";}
    setSuccess(slot==="founderPhotoUrl"?"প্রতিষ্ঠাতার ছবি আপলোড করে সংরক্ষণ করা হয়েছে।":slot==="photoUrl2"?"দ্বিতীয় ছবি আপলোড করে হোমপেজে প্রকাশ করা হয়েছে।":"প্রথম ছবি আপলোড করে হোমপেজে প্রকাশ করা হয়েছে।");
    await refresh(actor,date,examId,"settings",true);
+  }catch(e){setError(e.message)}finally{setWorking(false)}
+ }
+ async function uploadDonorPhoto(donorId,file){
+  if(!file)return;
+  setWorking(true);setError("");setSuccess("");
+  try{
+   const formData=new FormData();formData.append("file",file);formData.append("slot","donorPhoto_"+donorId);
+   const token=await firebaseAuth().currentUser.getIdToken();
+   const response=await fetch("/api/school-photo",{method:"POST",headers:{Authorization:"Bearer "+token},body:formData});
+   const output=await response.json();
+   if(!response.ok)throw Error(output.error||"দাতার ছবি আপলোড করা যায়নি");
+   setDonors(old=>old.map(item=>item.id===donorId?{...item,photoUrl:output.photoUrl,_file:null,_preview:""}:item));
+   setSuccess("দাতা সদস্যের ছবি আপলোড হয়েছে। শেষে দাতা সদস্যের তথ্য সংরক্ষণ করুন।");
   }catch(e){setError(e.message)}finally{setWorking(false)}
  }
  function printMarksheet(id){
@@ -665,6 +679,21 @@ export default function DashboardPortal() {
         <div className="panel p-5"><h3 className="font-bold mb-3">Update Student Dues</h3><DuesEditor students={students} working={working} mutate={mutate}/></div>
         <div className="panel table-wrap"><table><thead><tr><th>Date</th><th>Class</th><th>Type</th><th>Description</th><th>Amount</th></tr></thead><tbody>{(data.ledger||[]).map(l=><tr key={l.id}><td>{toAsciiDigits(l.createdAt?.slice(0,10))}</td><td>{toAsciiDigits(l.grade)}</td><td>{l.type==="income"?"Income":"Expense"}</td><td>{l.description}</td><td>BDT  {toAsciiDigits(l.amount)}</td></tr>)}</tbody></table></div></>}
        {tab==="notices"&&actor.role==="principal"&&<NoticeManager items={data.notices||[]} working={working} mutate={mutate}/>}
+       {tab==="donors"&&actor.role==="principal"&&<><h2 className="section-title">স্থায়ী দাতা ও প্রতিষ্ঠাকালীন দাতা সদস্য</h2><p className="muted">দাতার নাম, পরিচিতি ও ছবি যোগ করুন। ছবি আপলোডের পর তথ্য সংরক্ষণ করুন।</p><div className="panel p-5 grid gap-4">
+         <div className="flex flex-wrap gap-2"><button type="button" className="btn" disabled={working} onClick={()=>setDonors(old=>[...old,{id:crypto.randomUUID(),category:"স্থায়ী দাতা",name:"",description:"",photoUrl:""}])}><Plus size={16}/> স্থায়ী দাতা যোগ করুন</button><button type="button" className="btn" disabled={working} onClick={()=>setDonors(old=>[...old,{id:crypto.randomUUID(),category:"প্রতিষ্ঠাকালীন দাতা সদস্য",name:"",description:"",photoUrl:""}])}><Plus size={16}/> প্রতিষ্ঠাকালীন দাতা সদস্য যোগ করুন</button></div>
+         {donors.map((donor,index)=><section className="rounded-xl border p-4 grid gap-3" key={donor.id||index}>
+          <div className="flex items-center justify-between gap-2"><b>দাতা সদস্য {index+1}</b><button type="button" className="btn sm danger" disabled={working} onClick={()=>setDonors(old=>old.filter(item=>item.id!==donor.id))}><Trash2 size={14}/> বাদ দিন</button></div>
+          <Field label="ধরন"><select value={donor.category||"স্থায়ী দাতা"} onChange={e=>setDonors(old=>old.map(item=>item.id===donor.id?{...item,category:e.target.value}:item))}><option>স্থায়ী দাতা</option><option>প্রতিষ্ঠাকালীন দাতা সদস্য</option></select></Field>
+          <Field label="নাম"><input value={donor.name||""} onChange={e=>setDonors(old=>old.map(item=>item.id===donor.id?{...item,name:e.target.value}:item))} placeholder="দাতার পূর্ণ নাম"/></Field>
+          <Field label="পরিচিতি"><textarea rows={3} maxLength={1200} value={donor.description||""} onChange={e=>setDonors(old=>old.map(item=>item.id===donor.id?{...item,description:e.target.value}:item))} placeholder="দাতার পরিচিতি বা অবদান লিখুন"/></Field>
+          <Field label="ছবি নির্বাচন"><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const file=e.target.files?.[0];if(file)setDonors(old=>old.map(item=>item.id===donor.id?{...item,_file:file,_preview:URL.createObjectURL(file)}:item));}}/></Field>
+          {donor._preview&&<img src={donor._preview} alt="নির্বাচিত দাতার ছবি" className="max-w-xs w-full max-h-56 rounded-xl object-contain border"/>}
+          {donor.photoUrl&&<img src={donor.photoUrl} alt={donor.name||"দাতা সদস্য"} className="w-36 h-36 rounded-xl object-cover border"/>}
+          <button type="button" className="btn justify-self-start" disabled={working||!donor._file} onClick={()=>uploadDonorPhoto(donor.id,donor._file)}><School size={15}/> ছবি আপলোড করুন</button>
+         </section>)}
+         {!donors.length&&<p className="muted mb-0">এখনো কোনো দাতা সদস্য যোগ করা হয়নি।</p>}
+         <button type="button" className="btn primary justify-self-start" disabled={working} onClick={()=>mutate("settings.update",{photoUrl:photo,photoUrl2:photo2,subtitle,...schoolProfiles,staffGeofenceLatitude:staffGeofenceForm.latitude,staffGeofenceLongitude:staffGeofenceForm.longitude,staffGeofenceRadiusMeters:staffGeofenceForm.radiusMeters,donors:donors.map(({id,category,name,description,photoUrl})=>({id,category,name,description,photoUrl}))})}>দাতা সদস্যদের তথ্য সংরক্ষণ</button>
+        </div></>}
         
        {tab==="accounts"&&<>{["principal","assistant_principal"].includes(actor.role)&&<AccountManager actor={actor} request={request} working={working} mutate={mutate} error={error}/>}<AccountPinReset/></>}
        {tab==="settings"&&<><h2 className="section-title">Home Page Settings</h2>{actor.role==="principal"&&<SchoolSwitches key={JSON.stringify([data.settings?.admissionOpen,data.settings?.bannerEnabled,data.settings?.bannerText,data.settings?.bannerLinkText])} settings={data.settings} working={working} mutate={mutate}/>}<div className="panel p-6 grid gap-4">

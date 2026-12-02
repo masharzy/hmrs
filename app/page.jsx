@@ -6,6 +6,7 @@ import SchoolGallery from "../components/SchoolGallery";
 import HomeSchoolDescription from "../components/HomeSchoolDescription";
 import HomeLeadership from "../components/HomeLeadership";
 import HomeFounder from "../components/HomeFounder";
+import HomeDonors from "../components/HomeDonors";
 import HomeTeachers from "../components/HomeTeachers";
 import HomeTopBar from "../components/HomeTopBar";
 import "./home.css";
@@ -35,6 +36,7 @@ export default function Home(){
   <section className="hmrs-home-hero"><div className="container hmrs-home-hero-grid">
    <div>
     <HomeFounder/>
+     <HomeDonors/>
     <div className="hmrs-home-identity"><MapPin size={16}/> পঞ্চবটি, আনন্দবাজার, সোনারগাঁ, নারায়ণগঞ্জ · EIIN: ১১২৩৫৯</div>
     <span className="hmrs-home-pill">আমাদের ডিজিটাল বিদ্যালয়ে স্বাগতম</span>
     <h1 className="hmrs-home-title">শিখব আনন্দে,<br/><span>এগিয়ে যাব একসাথে।</span></h1>
@@ -70,6 +72,6 @@ export default function Home(){
   </div>
    </div>
   </div></section>
-  
+  <HomeDonors/>
  </main><SiteFooter/></>;
 }
