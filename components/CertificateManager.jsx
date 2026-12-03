@@ -15,6 +15,9 @@ const groupLabel = value => groupNames?.[value] || (value === "science" ? "ব�
 export default function CertificateManager({ students = [] }) {
   const [kind, setKind] = useState("testimonial");
   const [studentId, setStudentId] = useState("");
+  const [entryMode, setEntryMode] = useState("existing");
+  const [manualStudent, setManualStudent] = useState({name:"",grade:"10",roll:"",group:"",fatherName:"",motherName:"",birthRegistration:""});
+  const setManual = (key,value) => setManualStudent(prev=>({...prev,[key]:value}));
   const [query, setQuery] = useState("");
   const [issueDate, setIssueDate] = useState(todayDhaka);
   const [serial, setSerial] = useState("");
@@ -37,7 +40,11 @@ export default function CertificateManager({ students = [] }) {
     return [...students].filter(s => !q || [s.name, s.roll, s.grade, s.phone].some(v => String(v || "").toLocaleLowerCase().includes(q)))
       .sort((a,b) => Number(a.grade)-Number(b.grade) || Number(a.roll)-Number(b.roll));
   }, [students, query]);
-  const student = students.find(s => s.id === studentId);
+  const selectedStudent = students.find(s => s.id === studentId);
+  const manualReady = Boolean(manualStudent.name.trim() && manualStudent.grade.trim() && manualStudent.roll.trim());
+  const student = entryMode === "manual"
+    ? (manualReady ? {...manualStudent,id:"manual-entry"} : null)
+    : selectedStudent;
   const group = groupLabel(student?.group);
   const grade = student ? toBanglaDigits(student.grade) : "";
   const roll = student ? toBanglaDigits(student.roll) : "";
@@ -110,6 +117,43 @@ export default function CertificateManager({ students = [] }) {
               </label>
             </div>
           </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={"btn "+(entryMode==="existing"?"primary":"")} onClick={()=>setEntryMode("existing")}>বর্তমান শিক্ষার্থী নির্বাচন</button>
+            <button type="button" className={"btn "+(entryMode==="manual"?"primary":"")} onClick={()=>{setEntryMode("manual");setStudentId("");}}>পুরোনো / এসএসসি পাস শিক্ষার্থীর তথ্য লিখুন</button>
+          </div>
+          {entryMode === "manual" && <div className="rounded-xl border p-3 grid gap-3">
+            <b>শিক্ষার্থীর পরিচয় সরাসরি লিখুন</b>
+            <p className="muted text-xs mb-0">স্কুলের বর্তমান শিক্ষার্থী তালিকায় নাম না থাকলেও এখানে তথ্য লিখে প্রশংসাপত্র বা ছাড়পত্র তৈরি করতে পারবেন। নাম, শ্রেণি ও রোল আবশ্যক।</p>
+            <div className="grid gap-3 md:grid-cols-2">
+              <label className="field">শিক্ষার্থীর পূর্ণ নাম *
+                <input value={manualStudent.name} onChange={e=>setManual("name",e.target.value)} placeholder="শিক্ষার্থীর নাম"/>
+              </label>
+              <label className="field">পিতার নাম
+                <input value={manualStudent.fatherName} onChange={e=>setManual("fatherName",e.target.value)} placeholder="পিতার পূর্ণ নাম"/>
+              </label>
+              <label className="field">মাতার নাম
+                <input value={manualStudent.motherName} onChange={e=>setManual("motherName",e.target.value)} placeholder="মাতার পূর্ণ নাম"/>
+              </label>
+              <label className="field">সর্বশেষ অধ্যয়নরত শ্রেণি *
+                <select value={manualStudent.grade} onChange={e=>setManual("grade",e.target.value)}>
+                  {[6,7,8,9,10].map(v=><option key={v} value={String(v)}>{toBanglaDigits(v)}</option>)}
+                </select>
+                <span className="muted text-xs">এসএসসি উত্তীর্ণ শিক্ষার্থীর ক্ষেত্রে দশম শ্রেণি নির্বাচন করুন।</span>
+              </label>
+              <label className="field">শ্রেণি রোল / প্রাক্তন রোল *
+                <input value={manualStudent.roll} onChange={e=>setManual("roll",e.target.value)} placeholder="শ্রেণি রোল নম্বর"/>
+              </label>
+              <label className="field">বিভাগ
+                <select value={manualStudent.group} onChange={e=>setManual("group",e.target.value)}>
+                  <option value="">নির্বাচন করুন</option><option value="science">বিজ্ঞান</option><option value="business">ব্যবসায় শিক্ষা</option><option value="humanities">মানবিক</option>
+                </select>
+              </label>
+              <label className="field">জন্মনিবন্ধন নম্বর
+                <input value={manualStudent.birthRegistration} onChange={e=>setManual("birthRegistration",e.target.value)} placeholder="জন্মনিবন্ধন নম্বর"/>
+              </label>
+            </div>
+          </div>}
+          {entryMode === "existing" && <>
           <label className="field">শিক্ষার্থী খুঁজুন
             <div className="relative"><Search size={16} className="absolute left-3 top-3 text-slate-400"/><input className="pl-9" value={query} onChange={e => setQuery(e.target.value)} placeholder="নাম, শ্রেণি, রোল বা ফোন"/></div>
           </label>
@@ -120,6 +164,7 @@ export default function CertificateManager({ students = [] }) {
             {filtered.map(s => <option key={s.id} value={s.id}>{s.name} — শ্রেণি {toBanglaDigits(s.grade)}, রোল {toBanglaDigits(s.roll)}</option>)}
           </select>
         </label>
+          </>}
         {student && <div className="rounded-xl border p-3 bg-slate-50 text-sm grid grid-cols-2 gap-2">
           <p><b>নাম:</b> {student.name}</p><p><b>শ্রেণি:</b> {grade} {group}</p>
           <p><b>রোল:</b> {roll}</p><p><b>পিতার নাম:</b> {student.fatherName || "—"}</p>
@@ -141,8 +186,8 @@ export default function CertificateManager({ students = [] }) {
         <label className="field">অতিরিক্ত মন্তব্য (ঐচ্ছিক)
           <textarea rows={2} value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="প্রয়োজন হলে অতিরিক্ত তথ্য লিখুন"/>
         </label>
-        <button type="button" className="btn primary justify-self-start" disabled={!student} onClick={printDocument}><Printer size={16}/> {kind === "transfer" ? "ছাড়পত্র প্রিন্ট করুন" : "প্রশংসাপত্র প্রিন্ট করুন"}</button>
-        {!student && <p className="muted text-xs mb-0">প্রথমে তালিকা থেকে একজন শিক্ষার্থী নির্বাচন করুন।</p>}
+        <button type="button" className="btn primary justify-self-start" disabled={!student || (entryMode==="manual" && !manualReady)} onClick={printDocument}><Printer size={16}/> {kind === "transfer" ? "ছাড়পত্র প্রিন্ট করুন" : "প্রশংসাপত্র প্রিন্ট করুন"}</button>
+        {!student && <p className="muted text-xs mb-0">{entryMode==="manual"?"প্রশংসাপত্র তৈরির আগে শিক্ষার্থীর পূর্ণ নাম, শ্রেণি ও রোল লিখুন।":"প্রথমে তালিকা থেকে একজন শিক্ষার্থী নির্বাচন করুন।"}</p>}
       </div>
 
       {student && <article id="hmrs-certificate-print" className="hmrs-certificate-paper" aria-label="প্রিন্টযোগ্য সনদ">
@@ -158,13 +203,13 @@ export default function CertificateManager({ students = [] }) {
           </header>
           {kind === "transfer" ? <div className="hmrs-certificate-body">
             <p>এই মর্মে প্রত্যয়ন করা যাচ্ছে যে, <b>{student.name}</b>, পিতা: <b>{student.fatherName || "................"}</b>, মাতা: <b>{student.motherName || "................"}</b>, এই বিদ্যালয়ের একজন শিক্ষার্থী। সে {grade} শ্রেণিতে {group ? group + " বিভাগে " : ""}অধ্যয়নরত ছিল। তার শ্রেণি রোল নম্বর <b>{roll}</b>{student.birthRegistration ? <> এবং জন্মনিবন্ধন নম্বর <b>{toBanglaDigits(student.birthRegistration)}</b></> : null}।</p>
-            {(sscCenter||sscRoll||sscRegistration||sscBoard||sscYear||sscGpa)&&<p>{sscExam} পরীক্ষার তথ্য: বোর্ড <b>{sscBoard}</b>, শিক্ষাবর্ষ <b>{sscYear||"................"}</b>, কেন্দ্র <b>{sscCenter||"................"}</b>, বোর্ড রোল <b>{sscRoll||"................"}</b>, রেজিস্ট্রেশন নম্বর <b>{sscRegistration||"................"}</b>, বিভাগ <b>{sscGroup||"................"}</b>, ফলাফল <b>{sscResult}</b>, GPA <b>{sscGpa||"................"}</b>।</p>}
+            {(sscCenter||sscRoll||sscRegistration||sscBoard||sscYear||sscGpa||sscResult)&&<p>{sscExam} পরীক্ষার তথ্য: বোর্ড <b>{sscBoard}</b>, শিক্ষাবর্ষ <b>{sscYear||"................"}</b>, কেন্দ্র <b>{sscCenter||"................"}</b>, বোর্ড রোল <b>{sscRoll||"................"}</b>, রেজিস্ট্রেশন নম্বর <b>{sscRegistration||"................"}</b>, বিভাগ <b>{sscGroup||"................"}</b>, ফলাফল <b>{sscResult}</b>, GPA <b>{sscGpa||"................"}</b>।</p>}
             <p>তার বিদ্যালয় ত্যাগের তারিখ <b>{bnDate(leavingDate)}</b>। <b>{reason || "................................"}</b> কারণে তাকে এই ছাড়পত্র প্রদান করা হলো।</p>
             {remarks && <p>{remarks}</p>}
             <p>আমি তার ভবিষ্যৎ জীবনের সর্বাঙ্গীণ সাফল্য কামনা করি।</p>
           </div> : <div className="hmrs-certificate-body">
             <p>এই মর্মে প্রত্যয়ন করা যাচ্ছে যে, <b>{student.name}</b>, পিতা: <b>{student.fatherName || "................"}</b>, মাতা: <b>{student.motherName || "................"}</b>, অত্র বিদ্যালয়ের {grade} শ্রেণির একজন শিক্ষার্থী। তার শ্রেণি রোল নম্বর <b>{roll}</b>{group ? <> এবং বিভাগ <b>{group}</b></> : null}।</p>
-            {(sscCenter||sscRoll||sscRegistration||sscBoard||sscYear||sscGpa)&&<p>{sscExam} পরীক্ষার তথ্য: বোর্ড <b>{sscBoard}</b>, শিক্ষাবর্ষ <b>{sscYear||"................"}</b>, কেন্দ্র <b>{sscCenter||"................"}</b>, বোর্ড রোল <b>{sscRoll||"................"}</b>, রেজিস্ট্রেশন নম্বর <b>{sscRegistration||"................"}</b>, বিভাগ <b>{sscGroup||"................"}</b>, ফলাফল <b>{sscResult}</b>, GPA <b>{sscGpa||"................"}</b>।</p>}
+            {(sscCenter||sscRoll||sscRegistration||sscBoard||sscYear||sscGpa||sscResult)&&<p>{sscExam} পরীক্ষার তথ্য: বোর্ড <b>{sscBoard}</b>, শিক্ষাবর্ষ <b>{sscYear||"................"}</b>, কেন্দ্র <b>{sscCenter||"................"}</b>, বোর্ড রোল <b>{sscRoll||"................"}</b>, রেজিস্ট্রেশন নম্বর <b>{sscRegistration||"................"}</b>, বিভাগ <b>{sscGroup||"................"}</b>, ফলাফল <b>{sscResult}</b>, GPA <b>{sscGpa||"................"}</b>।</p>}
             <p>{conduct}</p>
             {remarks && <p>{remarks}</p>}
             <p>আমি তার উজ্জ্বল ভবিষ্যৎ ও জীবনের সর্বাঙ্গীণ সাফল্য কামনা করি।</p>
