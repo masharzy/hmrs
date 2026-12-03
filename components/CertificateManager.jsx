@@ -46,13 +46,11 @@ export default function CertificateManager({ students = [] }) {
           <h2 className="section-title">শিক্ষার্থীর ছাড়পত্র ও প্রশংসাপত্র</h2>
           <p className="muted text-sm">শিক্ষার্থী নির্বাচন করে তথ্য যাচাই ও প্রয়োজনীয় অংশ সম্পাদনা করে A4 কাগজে প্রিন্ট করুন।</p>
         </div>
-        <div className="grid gap-3 md:grid-cols-2">
-          <label className="field">সনদের ধরন
-            <select value={kind} onChange={e => setKind(e.target.value)}>
-              <option value="testimonial">প্রশংসাপত্র</option>
-              <option value="transfer">ছাড়পত্র</option>
-            </select>
-          </label>
+        <div className="grid gap-3">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={"btn "+(kind==="transfer"?"primary":"")} onClick={()=>setKind("transfer")}><FileText size={16}/> ছাড়পত্র তৈরি</button>
+            <button type="button" className={"btn "+(kind==="testimonial"?"primary":"")} onClick={()=>setKind("testimonial")}><FileText size={16}/> প্রশংসাপত্র তৈরি</button>
+          </div>
           <label className="field">সনদ প্রদানের তারিখ
             <input type="date" value={issueDate} onChange={e => setIssueDate(e.target.value)}/>
           </label>
