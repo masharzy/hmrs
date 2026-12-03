@@ -1,0 +1,125 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Printer, FileText, Search } from "lucide-react";
+import { toBanglaDigits } from "../lib/bangla-numbers";
+import { groupNames } from "../lib/student-admin";
+
+const todayDhaka = () => new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit"
+}).format(new Date());
+
+const bnDate = value => value ? toBanglaDigits(value.split("-").reverse().join("-")) : "................";
+const groupLabel = value => groupNames?.[value] || (value === "science" ? "বিজ্ঞান" : value === "business" ? "ব্যবসায় শিক্ষা" : value === "humanities" ? "মানবিক" : "");
+
+export default function CertificateManager({ students = [] }) {
+  const [kind, setKind] = useState("testimonial");
+  const [studentId, setStudentId] = useState("");
+  const [query, setQuery] = useState("");
+  const [issueDate, setIssueDate] = useState(todayDhaka);
+  const [serial, setSerial] = useState("");
+  const [leavingDate, setLeavingDate] = useState("");
+  const [reason, setReason] = useState("অভিভাবকের আবেদনের পরিপ্রেক্ষিতে");
+  const [conduct, setConduct] = useState("তার আচরণ, চরিত্র ও নৈতিকতা সন্তোষজনক।");
+  const [remarks, setRemarks] = useState("");
+  const [customText, setCustomText] = useState("");
+  const filtered = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase();
+    return [...students].filter(s => !q || [s.name, s.roll, s.grade, s.phone].some(v => String(v || "").toLocaleLowerCase().includes(q)))
+      .sort((a,b) => Number(a.grade)-Number(b.grade) || Number(a.roll)-Number(b.roll));
+  }, [students, query]);
+  const student = students.find(s => s.id === studentId);
+  const group = groupLabel(student?.group);
+  const grade = student ? toBanglaDigits(student.grade) : "";
+  const roll = student ? toBanglaDigits(student.roll) : "";
+  const printDocument = () => {
+    if (!student) return;
+    document.body.classList.add("hmrs-print-certificate");
+    window.setTimeout(() => window.print(), 80);
+    window.addEventListener("afterprint", () => document.body.classList.remove("hmrs-print-certificate"), { once: true });
+  };
+
+  return (
+    <section className="hmrs-certificate-manager">
+      <div className="panel p-5 grid gap-4">
+        <div>
+          <h2 className="section-title">শিক্ষার্থীর ছাড়পত্র ও প্রশংসাপত্র</h2>
+          <p className="muted text-sm">শিক্ষার্থী নির্বাচন করে তথ্য যাচাই ও প্রয়োজনীয় অংশ সম্পাদনা করে A4 কাগজে প্রিন্ট করুন।</p>
+        </div>
+        <div className="grid gap-3">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={"btn "+(kind==="transfer"?"primary":"")} onClick={()=>setKind("transfer")}><FileText size={16}/> ছাড়পত্র তৈরি</button>
+            <button type="button" className={"btn "+(kind==="testimonial"?"primary":"")} onClick={()=>setKind("testimonial")}><FileText size={16}/> প্রশংসাপত্র তৈরি</button>
+          </div>
+          <label className="field">সনদ প্রদানের তারিখ
+            <input type="date" value={issueDate} onChange={e => setIssueDate(e.target.value)}/>
+          </label>
+          <label className="field">স্মারক / ক্রমিক নম্বর (ঐচ্ছিক)
+            <input value={serial} onChange={e => setSerial(e.target.value)} placeholder="যেমন: HMRS/২০২৬/০১"/>
+          </label>
+          <label className="field">শিক্ষার্থী খুঁজুন
+            <div className="relative"><Search size={16} className="absolute left-3 top-3 text-slate-400"/><input className="pl-9" value={query} onChange={e => setQuery(e.target.value)} placeholder="নাম, শ্রেণি, রোল বা ফোন"/></div>
+          </label>
+        </div>
+        <label className="field">শিক্ষার্থী নির্বাচন
+          <select value={studentId} onChange={e => setStudentId(e.target.value)}>
+            <option value="">শিক্ষার্থী নির্বাচন করুন</option>
+            {filtered.map(s => <option key={s.id} value={s.id}>{s.name} — শ্রেণি {toBanglaDigits(s.grade)}, রোল {toBanglaDigits(s.roll)}</option>)}
+          </select>
+        </label>
+        {student && <div className="rounded-xl border p-3 bg-slate-50 text-sm grid grid-cols-2 gap-2">
+          <p><b>নাম:</b> {student.name}</p><p><b>শ্রেণি:</b> {grade} {group}</p>
+          <p><b>রোল:</b> {roll}</p><p><b>পিতার নাম:</b> {student.fatherName || "—"}</p>
+          <p><b>মাতার নাম:</b> {student.motherName || "—"}</p><p><b>জন্মনিবন্ধন:</b> {student.birthRegistration || "—"}</p>
+        </div>}
+        {kind === "transfer" && <>
+          <label className="field">বিদ্যালয় ত্যাগের তারিখ
+            <input type="date" value={leavingDate} onChange={e => setLeavingDate(e.target.value)}/>
+          </label>
+          <label className="field">ছাড়পত্র প্রদানের কারণ
+            <textarea rows={2} value={reason} onChange={e => setReason(e.target.value)}/>
+          </label>
+        </>}
+        {kind === "testimonial" && <>
+          <label className="field">আচরণ ও চরিত্র সম্পর্কে মন্তব্য
+            <textarea rows={2} value={conduct} onChange={e => setConduct(e.target.value)}/>
+          </label>
+        </>}
+        <label className="field">অতিরিক্ত মন্তব্য (ঐচ্ছিক)
+          <textarea rows={2} value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="প্রয়োজন হলে অতিরিক্ত তথ্য লিখুন"/>
+        </label>
+        <button type="button" className="btn primary justify-self-start" disabled={!student} onClick={printDocument}><Printer size={16}/> {kind === "transfer" ? "ছাড়পত্র প্রিন্ট করুন" : "প্রশংসাপত্র প্রিন্ট করুন"}</button>
+        {!student && <p className="muted text-xs mb-0">প্রথমে তালিকা থেকে একজন শিক্ষার্থী নির্বাচন করুন।</p>}
+      </div>
+
+      {student && <article id="hmrs-certificate-print" className="hmrs-certificate-paper" aria-label="প্রিন্টযোগ্য সনদ">
+        <div className="hmrs-certificate-border">
+          <header className="hmrs-certificate-header">
+            <div className="hmrs-certificate-emblem">শি</div>
+            <h1>HAZI MATIUR RAHMAN SARKER HIGH SCHOOL</h1>
+            <p>পঞ্চবটি, আনন্দবাজার, সোনারগাঁ, নারায়ণগঞ্জ</p>
+            <p>স্থাপিত: ২০০২</p>
+            <div className="hmrs-certificate-rule"/>
+            <div className="hmrs-certificate-meta"><span>স্মারক নং: {serial || "................"}</span><span>তারিখ: {bnDate(issueDate)}</span></div>
+            <h2>{kind === "transfer" ? "ছাড়পত্র" : "প্রশংসাপত্র"}</h2>
+          </header>
+          {kind === "transfer" ? <div className="hmrs-certificate-body">
+            <p>এই মর্মে প্রত্যয়ন করা যাচ্ছে যে, <b>{student.name}</b>, পিতা: <b>{student.fatherName || "................"}</b>, মাতা: <b>{student.motherName || "................"}</b>, এই বিদ্যালয়ের একজন শিক্ষার্থী। সে {grade} শ্রেণিতে {group ? group + " বিভাগে " : ""}অধ্যয়নরত ছিল। তার শ্রেণি রোল নম্বর <b>{roll}</b>{student.birthRegistration ? <> এবং জন্মনিবন্ধন নম্বর <b>{toBanglaDigits(student.birthRegistration)}</b></> : null}।</p>
+            <p>তার বিদ্যালয় ত্যাগের তারিখ <b>{bnDate(leavingDate)}</b>। <b>{reason || "................................"}</b> কারণে তাকে এই ছাড়পত্র প্রদান করা হলো।</p>
+            {remarks && <p>{remarks}</p>}
+            <p>আমি তার ভবিষ্যৎ জীবনের সর্বাঙ্গীণ সাফল্য কামনা করি।</p>
+          </div> : <div className="hmrs-certificate-body">
+            <p>এই মর্মে প্রত্যয়ন করা যাচ্ছে যে, <b>{student.name}</b>, পিতা: <b>{student.fatherName || "................"}</b>, মাতা: <b>{student.motherName || "................"}</b>, অত্র বিদ্যালয়ের {grade} শ্রেণির একজন শিক্ষার্থী। তার শ্রেণি রোল নম্বর <b>{roll}</b>{group ? <> এবং বিভাগ <b>{group}</b></> : null}।</p>
+            <p>{conduct}</p>
+            {remarks && <p>{remarks}</p>}
+            <p>আমি তার উজ্জ্বল ভবিষ্যৎ ও জীবনের সর্বাঙ্গীণ সাফল্য কামনা করি।</p>
+          </div>}
+          <footer className="hmrs-certificate-footer">
+            <div><span>................................</span><b>শ্রেণি শিক্ষক</b></div>
+            <div><span>................................</span><b>প্রধান শিক্ষক</b><small>HAZI MATIUR RAHMAN SARKER HIGH SCHOOL</small></div>
+          </footer>
+        </div>
+      </article>}
+    </section>
+  );
+}

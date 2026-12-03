@@ -451,3 +451,31 @@ tr:last-child td{border-bottom:none}
 .hmrs-toast-copy strong{font-size:14px;font-weight:850}
 .hmrs-toast>button{flex:none;border:0;background:transparent;color:inherit;font-size:24px;line-height:1;padding:0 2px;cursor:pointer}
 @media(max-width:700px){.hmrs-toast-stack{right:12px;bottom:calc(112px + env(safe-area-inset-bottom));width:calc(100vw - 24px)}.hmrs-toast{padding:13px 14px}}
+
+
+/* Principal-generated student certificates */
+.hmrs-certificate-paper{display:block;width:min(100%,210mm);margin:22px auto;background:#fff;color:#17252b;font-family:Georgia,"Noto Serif Bengali",serif}
+.hmrs-certificate-border{min-height:250mm;border:5px double #176b5c;padding:16mm 17mm;position:relative}
+.hmrs-certificate-header{text-align:center}
+.hmrs-certificate-emblem{width:42px;height:42px;margin:0 auto 8px;border:2px solid #176b5c;border-radius:50%;display:grid;place-items:center;color:#176b5c;font-weight:900}
+.hmrs-certificate-header h1{font-family:Arial,sans-serif;font-size:18px;font-weight:900;letter-spacing:.3px;margin:0 0 5px;color:#173e38}
+.hmrs-certificate-header p{font-size:12px;margin:2px 0}
+.hmrs-certificate-rule{height:2px;background:#176b5c;margin:12px 0}
+.hmrs-certificate-meta{display:flex;justify-content:space-between;gap:12px;font-size:12px;margin:14px 0 22px}
+.hmrs-certificate-header h2{display:inline-block;font-size:25px;font-weight:900;border-bottom:2px solid #176b5c;padding:0 24px 5px;margin:0 0 24px}
+.hmrs-certificate-body{font-family:"Noto Serif Bengali",serif;font-size:17px;line-height:2.25;text-align:justify;min-height:105mm}
+.hmrs-certificate-body p{text-indent:34px;margin:0 0 16px}
+.hmrs-certificate-footer{display:flex;justify-content:space-between;gap:30px;margin-top:35mm;text-align:center;font-family:"Noto Serif Bengali",serif}
+.hmrs-certificate-footer>div{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px}
+.hmrs-certificate-footer>div span{font-family:Arial,sans-serif}
+.hmrs-certificate-footer>div b{font-size:14px}
+.hmrs-certificate-footer small{font:9px Arial,sans-serif}
+@media(max-width:700px){.hmrs-certificate-border{padding:10mm 8mm;min-height:0}.hmrs-certificate-header h1{font-size:13px}.hmrs-certificate-body{font-size:14px}.hmrs-certificate-footer{margin-top:22mm;gap:10px}}
+@media print{
+ body.hmrs-print-certificate #hmrs-certificate-print,
+ body.hmrs-print-certificate #hmrs-certificate-print *{visibility:visible!important}
+ body.hmrs-print-certificate #hmrs-certificate-print{display:block!important;position:absolute!important;left:0!important;top:0!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;background:white!important;color:#111!important;box-shadow:none!important}
+ body.hmrs-print-certificate .hmrs-certificate-border{min-height:250mm;border:5px double #176b5c;padding:16mm 17mm}
+ body.hmrs-print-certificate .hmrs-certificate-footer{margin-top:35mm}
+ @page{size:A4 portrait;margin:10mm}
+}
