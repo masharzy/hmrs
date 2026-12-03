@@ -21,6 +21,12 @@ export default function CertificateManager({ students = [] }) {
   const [sscCenter, setSscCenter] = useState("");
   const [sscRoll, setSscRoll] = useState("");
   const [sscRegistration, setSscRegistration] = useState("");
+  const [sscBoard, setSscBoard] = useState("");
+  const [sscYear, setSscYear] = useState("");
+  const [sscExam, setSscExam] = useState("এসএসসি");
+  const [sscGroup, setSscGroup] = useState("");
+  const [sscGpa, setSscGpa] = useState("");
+  const [sscResult, setSscResult] = useState("");
   const [leavingDate, setLeavingDate] = useState("");
   const [reason, setReason] = useState("অভিভাবকের আবেদনের পরিপ্রেক্ষিতে");
   const [conduct, setConduct] = useState("তার আচরণ, চরিত্র ও নৈতিকতা সন্তোষজনক।");
@@ -62,7 +68,36 @@ export default function CertificateManager({ students = [] }) {
           </label>
           <div className="rounded-xl border p-3 grid gap-3">
             <b>এসএসসি উত্তীর্ণ শিক্ষার্থীর তথ্য (ঐচ্ছিক)</b>
-            <p className="muted text-xs mb-0">এসএসসি পাস শিক্ষার্থীর সনদে কেন্দ্র, বোর্ড রোল ও রেজিস্ট্রেশন নম্বর লিখুন।</p>
+            <p className="muted text-xs mb-0">বোর্ডের সরকারি ফলাফল পোর্টালে তথ্য যাচাই করে নিচের ঘরগুলো পূরণ করুন। পোর্টালে CAPTCHA থাকায় এই প্যানেল থেকে স্বয়ংক্রিয়ভাবে ফলাফল আনা হচ্ছে না।</p>
+            <a className="btn justify-self-start" href="https://educationboardresults.gov.bd/v2/home" target="_blank" rel="noopener noreferrer">সরকারি বোর্ড ফলাফল পোর্টাল খুলুন ↗</a>
+            <div className="grid gap-3 md:grid-cols-2">
+              <label className="field">পরীক্ষার নাম
+                <select value={sscExam} onChange={e=>setSscExam(e.target.value)}>
+                  <option value="এসএসসি">এসএসসি</option><option value="দাখিল">দাখিল</option><option value="এসএসসি ভোকেশনাল">এসএসসি ভোকেশনাল</option>
+                </select>
+              </label>
+              <label className="field">শিক্ষাবর্ষ
+                <input inputMode="numeric" value={sscYear} onChange={e=>setSscYear(e.target.value.replace(/[^0-9০-৯]/g,"").slice(0,4))} placeholder="যেমন: ২০২৬"/>
+              </label>
+              <label className="field">শিক্ষা বোর্ড
+                <select value={sscBoard} onChange={e=>setSscBoard(e.target.value)}>
+                  <option value="">বোর্ড নির্বাচন করুন</option>{["ঢাকা","চট্টগ্রাম","কুমিল্লা","রাজশাহী","যশোর","বরিশাল","সিলেট","দিনাজপুর","ময়মনসিংহ","মাদ্রাসা","কারিগরি"].map(v=><option key={v}>{v}</option>)}
+                </select>
+              </label>
+              <label className="field">বিভাগ
+                <select value={sscGroup} onChange={e=>setSscGroup(e.target.value)}>
+                  <option value="">নির্বাচন করুন</option><option>বিজ্ঞান</option><option>ব্যবসায় শিক্ষা</option><option>মানবিক</option>
+                </select>
+              </label>
+              <label className="field">ফলাফল / GPA
+                <input value={sscGpa} onChange={e=>setSscGpa(e.target.value)} placeholder="যেমন: GPA 5.00"/>
+              </label>
+              <label className="field">ফলাফলের অবস্থা
+                <select value={sscResult} onChange={e=>setSscResult(e.target.value)}>
+                  <option value="">নির্বাচন করুন</option><option value="উত্তীর্ণ">উত্তীর্ণ</option><option value="অনুত্তীর্ণ">অনুত্তীর্ণ</option>
+                </select>
+              </label>
+            </div>
             <label className="field">পরীক্ষার কেন্দ্র
               <input value={sscCenter} onChange={e=>setSscCenter(e.target.value)} placeholder="কেন্দ্রের নাম বা নম্বর"/>
             </label>
@@ -123,13 +158,13 @@ export default function CertificateManager({ students = [] }) {
           </header>
           {kind === "transfer" ? <div className="hmrs-certificate-body">
             <p>এই মর্মে প্রত্যয়ন করা যাচ্ছে যে, <b>{student.name}</b>, পিতা: <b>{student.fatherName || "................"}</b>, মাতা: <b>{student.motherName || "................"}</b>, এই বিদ্যালয়ের একজন শিক্ষার্থী। সে {grade} শ্রেণিতে {group ? group + " বিভাগে " : ""}অধ্যয়নরত ছিল। তার শ্রেণি রোল নম্বর <b>{roll}</b>{student.birthRegistration ? <> এবং জন্মনিবন্ধন নম্বর <b>{toBanglaDigits(student.birthRegistration)}</b></> : null}।</p>
-            {(sscCenter||sscRoll||sscRegistration)&&<p>এসএসসি পরীক্ষার তথ্য: কেন্দ্র <b>{sscCenter||"................"}</b>, বোর্ড রোল <b>{sscRoll||"................"}</b>, রেজিস্ট্রেশন নম্বর <b>{sscRegistration||"................"}</b>।</p>}
+            {(sscCenter||sscRoll||sscRegistration||sscBoard||sscYear||sscGpa)&&<p>{sscExam} পরীক্ষার তথ্য: বোর্ড <b>{sscBoard}</b>, শিক্ষাবর্ষ <b>{sscYear||"................"}</b>, কেন্দ্র <b>{sscCenter||"................"}</b>, বোর্ড রোল <b>{sscRoll||"................"}</b>, রেজিস্ট্রেশন নম্বর <b>{sscRegistration||"................"}</b>, বিভাগ <b>{sscGroup||"................"}</b>, ফলাফল <b>{sscResult}</b>, GPA <b>{sscGpa||"................"}</b>।</p>}
             <p>তার বিদ্যালয় ত্যাগের তারিখ <b>{bnDate(leavingDate)}</b>। <b>{reason || "................................"}</b> কারণে তাকে এই ছাড়পত্র প্রদান করা হলো।</p>
             {remarks && <p>{remarks}</p>}
             <p>আমি তার ভবিষ্যৎ জীবনের সর্বাঙ্গীণ সাফল্য কামনা করি।</p>
           </div> : <div className="hmrs-certificate-body">
             <p>এই মর্মে প্রত্যয়ন করা যাচ্ছে যে, <b>{student.name}</b>, পিতা: <b>{student.fatherName || "................"}</b>, মাতা: <b>{student.motherName || "................"}</b>, অত্র বিদ্যালয়ের {grade} শ্রেণির একজন শিক্ষার্থী। তার শ্রেণি রোল নম্বর <b>{roll}</b>{group ? <> এবং বিভাগ <b>{group}</b></> : null}।</p>
-            {(sscCenter||sscRoll||sscRegistration)&&<p>এসএসসি পরীক্ষার তথ্য: কেন্দ্র <b>{sscCenter||"................"}</b>, বোর্ড রোল <b>{sscRoll||"................"}</b>, রেজিস্ট্রেশন নম্বর <b>{sscRegistration||"................"}</b>।</p>}
+            {(sscCenter||sscRoll||sscRegistration||sscBoard||sscYear||sscGpa)&&<p>{sscExam} পরীক্ষার তথ্য: বোর্ড <b>{sscBoard}</b>, শিক্ষাবর্ষ <b>{sscYear||"................"}</b>, কেন্দ্র <b>{sscCenter||"................"}</b>, বোর্ড রোল <b>{sscRoll||"................"}</b>, রেজিস্ট্রেশন নম্বর <b>{sscRegistration||"................"}</b>, বিভাগ <b>{sscGroup||"................"}</b>, ফলাফল <b>{sscResult}</b>, GPA <b>{sscGpa||"................"}</b>।</p>}
             <p>{conduct}</p>
             {remarks && <p>{remarks}</p>}
             <p>আমি তার উজ্জ্বল ভবিষ্যৎ ও জীবনের সর্বাঙ্গীণ সাফল্য কামনা করি।</p>
