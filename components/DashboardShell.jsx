@@ -29,7 +29,7 @@ const navGroups=(items)=>[
 ].filter(group=>group.items.length);
 const mainDockKeys=["overview","students","admissions","attendance","records","results"];
 
-const dashboardPaths=new Set(["overview","students","admissions","attendance","staff-attendance","staff-leave","exams","marks","finance","notices","accounts","security","settings","records","results","profile"]);
+const dashboardPaths=new Set(["overview","students","admissions","attendance","staff-attendance","staff-leave","exams","marks","finance","notices","accounts","security","settings","certificates","records","results","profile"]);
 
 // Use Next.js-integrated native history to avoid an extra RSC route request.
 // Regular href remains usable for accessibility, refresh, and modified clicks.
