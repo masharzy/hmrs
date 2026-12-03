@@ -1005,6 +1005,23 @@ export async function POST(req) {
       await audit(actor,action,studentId);
       return json({ok:true,studentId,linkedExisting:!!found.match});
     }
+    if (action === "application.cleanup") {
+      needRole(actor, ["principal"]);
+      const [rejected,deleted] = await Promise.all([
+        store.collection("admissions").where("status","==","rejected").get(),
+        store.collection("admissions").where("status","==","student_deleted").get()
+      ]);
+      const refs = [...rejected.docs,...deleted.docs];
+      let removed = 0;
+      for (let i=0; i<refs.length; i+=450) {
+        const batch = store.batch();
+        for (const doc of refs.slice(i,i+450)) batch.delete(doc.ref);
+        await batch.commit();
+        removed += Math.min(450, refs.length-i);
+      }
+      await audit(actor, action, String(removed));
+      return json({ok:true,removed});
+    }
     if (action === "application.reject") {
       needRole(actor, ["class_teacher","principal","assistant_principal","staff_manager"]);
       const ref = store.collection("admissions").doc(cleanText(body.id, 150));

@@ -557,7 +557,13 @@ export default function DashboardPortal() {
        </>}
        {tab==="admissions"&&<>
         <div className="hmrs-admission-head">
-         <div><h2 className="section-title">Approve Admission</h2><p className="muted text-xs">{toAsciiDigits(filteredAdmissions.length)} applications</p></div>
+         <div><h2 className="section-title">Approve Admission</h2><p className="muted text-xs">{toAsciiDigits(filteredAdmissions.length)} applications</p>
+          {actor.role==="principal"&&<button type="button" className="btn sm danger mt-2" disabled={working} onClick={async()=>{
+            if(!confirm("স্থায়ীভাবে সব Reject করা আবেদন এবং যেসব শিক্ষার্থীর রেকর্ড মুছে ফেলা হয়েছে তাদের সংশ্লিষ্ট আবেদনও মুছে যাবে। এই কাজ ফিরিয়ে আনা যাবে না। চালিয়ে যাবেন?"))return;
+            const result=await mutate("application.cleanup",{});
+            if(result)setSuccess(toAsciiDigits(result.removed||0)+"টি বাতিল/মুছে-ফেলা শিক্ষার্থীর আবেদন স্থায়ীভাবে মুছে ফেলা হয়েছে।");
+          }}>বাতিল ও মুছে-ফেলা আবেদন পরিষ্কার করুন</button>}
+         </div>
          <div className="hmrs-admission-filters">
           <label className="field">Class<select value={admissionGrade} onChange={e=>{setAdmissionGrade(e.target.value);setAdmissionGroup("");setAdmissionsPage(1)}}>
            <option value="">All Classes</option>{gradeChoices.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
