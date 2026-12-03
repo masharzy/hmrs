@@ -134,11 +134,11 @@ export default function CertificateManager({ students = [] }) {
               <label className="field">মাতার নাম
                 <input value={manualStudent.motherName} onChange={e=>setManual("motherName",e.target.value)} placeholder="মাতার পূর্ণ নাম"/>
               </label>
-              <label className="field">শ্রেণি *
+              <label className="field">সর্বশেষ অধ্যয়নরত শ্রেণি *
                 <select value={manualStudent.grade} onChange={e=>setManual("grade",e.target.value)}>
-                  {["৬","৭","৮","৯","১০"].map(v=><option key={v} value={v}>{v}</option>)}
-                  <option value="এসএসসি উত্তীর্ণ">এসএসসি উত্তীর্ণ</option>
+                  {[6,7,8,9,10].map(v=><option key={v} value={String(v)}>{toBanglaDigits(v)}</option>)}
                 </select>
+                <span className="muted text-xs">এসএসসি উত্তীর্ণ শিক্ষার্থীর ক্ষেত্রে দশম শ্রেণি নির্বাচন করুন।</span>
               </label>
               <label className="field">শ্রেণি রোল / প্রাক্তন রোল *
                 <input value={manualStudent.roll} onChange={e=>setManual("roll",e.target.value)} placeholder="শ্রেণি রোল নম্বর"/>
@@ -203,13 +203,13 @@ export default function CertificateManager({ students = [] }) {
           </header>
           {kind === "transfer" ? <div className="hmrs-certificate-body">
             <p>এই মর্মে প্রত্যয়ন করা যাচ্ছে যে, <b>{student.name}</b>, পিতা: <b>{student.fatherName || "................"}</b>, মাতা: <b>{student.motherName || "................"}</b>, এই বিদ্যালয়ের একজন শিক্ষার্থী। সে {grade} শ্রেণিতে {group ? group + " বিভাগে " : ""}অধ্যয়নরত ছিল। তার শ্রেণি রোল নম্বর <b>{roll}</b>{student.birthRegistration ? <> এবং জন্মনিবন্ধন নম্বর <b>{toBanglaDigits(student.birthRegistration)}</b></> : null}।</p>
-            {(sscCenter||sscRoll||sscRegistration||sscBoard||sscYear||sscGpa)&&<p>{sscExam} পরীক্ষার তথ্য: বোর্ড <b>{sscBoard}</b>, শিক্ষাবর্ষ <b>{sscYear||"................"}</b>, কেন্দ্র <b>{sscCenter||"................"}</b>, বোর্ড রোল <b>{sscRoll||"................"}</b>, রেজিস্ট্রেশন নম্বর <b>{sscRegistration||"................"}</b>, বিভাগ <b>{sscGroup||"................"}</b>, ফলাফল <b>{sscResult}</b>, GPA <b>{sscGpa||"................"}</b>।</p>}
+            {(sscCenter||sscRoll||sscRegistration||sscBoard||sscYear||sscGpa||sscResult)&&<p>{sscExam} পরীক্ষার তথ্য: বোর্ড <b>{sscBoard}</b>, শিক্ষাবর্ষ <b>{sscYear||"................"}</b>, কেন্দ্র <b>{sscCenter||"................"}</b>, বোর্ড রোল <b>{sscRoll||"................"}</b>, রেজিস্ট্রেশন নম্বর <b>{sscRegistration||"................"}</b>, বিভাগ <b>{sscGroup||"................"}</b>, ফলাফল <b>{sscResult}</b>, GPA <b>{sscGpa||"................"}</b>।</p>}
             <p>তার বিদ্যালয় ত্যাগের তারিখ <b>{bnDate(leavingDate)}</b>। <b>{reason || "................................"}</b> কারণে তাকে এই ছাড়পত্র প্রদান করা হলো।</p>
             {remarks && <p>{remarks}</p>}
             <p>আমি তার ভবিষ্যৎ জীবনের সর্বাঙ্গীণ সাফল্য কামনা করি।</p>
           </div> : <div className="hmrs-certificate-body">
             <p>এই মর্মে প্রত্যয়ন করা যাচ্ছে যে, <b>{student.name}</b>, পিতা: <b>{student.fatherName || "................"}</b>, মাতা: <b>{student.motherName || "................"}</b>, অত্র বিদ্যালয়ের {grade} শ্রেণির একজন শিক্ষার্থী। তার শ্রেণি রোল নম্বর <b>{roll}</b>{group ? <> এবং বিভাগ <b>{group}</b></> : null}।</p>
-            {(sscCenter||sscRoll||sscRegistration||sscBoard||sscYear||sscGpa)&&<p>{sscExam} পরীক্ষার তথ্য: বোর্ড <b>{sscBoard}</b>, শিক্ষাবর্ষ <b>{sscYear||"................"}</b>, কেন্দ্র <b>{sscCenter||"................"}</b>, বোর্ড রোল <b>{sscRoll||"................"}</b>, রেজিস্ট্রেশন নম্বর <b>{sscRegistration||"................"}</b>, বিভাগ <b>{sscGroup||"................"}</b>, ফলাফল <b>{sscResult}</b>, GPA <b>{sscGpa||"................"}</b>।</p>}
+            {(sscCenter||sscRoll||sscRegistration||sscBoard||sscYear||sscGpa||sscResult)&&<p>{sscExam} পরীক্ষার তথ্য: বোর্ড <b>{sscBoard}</b>, শিক্ষাবর্ষ <b>{sscYear||"................"}</b>, কেন্দ্র <b>{sscCenter||"................"}</b>, বোর্ড রোল <b>{sscRoll||"................"}</b>, রেজিস্ট্রেশন নম্বর <b>{sscRegistration||"................"}</b>, বিভাগ <b>{sscGroup||"................"}</b>, ফলাফল <b>{sscResult}</b>, GPA <b>{sscGpa||"................"}</b>।</p>}
             <p>{conduct}</p>
             {remarks && <p>{remarks}</p>}
             <p>আমি তার উজ্জ্বল ভবিষ্যৎ ও জীবনের সর্বাঙ্গীণ সাফল্য কামনা করি।</p>
