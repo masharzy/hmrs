@@ -38,9 +38,9 @@ export function Pager({total,page,size=25,onChange}){
  if(count<=1)return null;
  return <nav className="dashboard-pager" aria-label="List Pagination">
   <span className="muted text-xs">{toAsciiDigits((page-1)*size+1)}–{toAsciiDigits(Math.min(page*size,total))} / {toAsciiDigits(total)}</span>
-  <div className="inline-actions"><button type="button" className="btn sm" disabled={page<=1} onClick={()=>onChange(page-1)}><ChevronLeft size={15}/> Previous</button>
+  <div className="inline-actions"><button type="button" className="btn sm" disabled={page<=1} onClick={()=>{onChange(page-1);window.scrollTo({top:0,behavior:"smooth"})}}><ChevronLeft size={15}/> Previous</button>
   <span className="chip">{toAsciiDigits(page)} / {toAsciiDigits(count)}</span>
-  <button type="button" className="btn sm" disabled={page>=count} onClick={()=>onChange(page+1)}>Next <ChevronRight size={15}/></button></div>
+  <button type="button" className="btn sm" disabled={page>=count} onClick={()=>{onChange(page+1);window.scrollTo({top:0,behavior:"smooth"})}}>Next <ChevronRight size={15}/></button></div>
  </nav>;
 }
 
