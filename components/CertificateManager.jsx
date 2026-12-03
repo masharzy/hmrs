@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Printer, FileText, Search } from "lucide-react";
 import { toBanglaDigits } from "../lib/bangla-numbers";
-import { formatClass, groupNames } from "../lib/student-admin";
+import { groupNames } from "../lib/student-admin";
 
 const todayDhaka = () => new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit"
