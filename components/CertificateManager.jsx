@@ -21,6 +21,11 @@ export default function CertificateManager({ students = [] }) {
   const [query, setQuery] = useState("");
   const [issueDate, setIssueDate] = useState(todayDhaka);
   const [serial, setSerial] = useState("");
+  const [jscBoard, setJscBoard] = useState("");
+  const [jscYear, setJscYear] = useState("");
+  const [jscRoll, setJscRoll] = useState("");
+  const [jscRegistration, setJscRegistration] = useState("");
+  const [jscGpa, setJscGpa] = useState("");
   const [sscCenter, setSscCenter] = useState("");
   const [sscRoll, setSscRoll] = useState("");
   const [sscRegistration, setSscRegistration] = useState("");
@@ -73,6 +78,17 @@ export default function CertificateManager({ students = [] }) {
           <label className="field">স্মারক / ক্রমিক নম্বর (ঐচ্ছিক)
             <input value={serial} onChange={e => setSerial(e.target.value)} placeholder="যেমন: HMRS/২০২৬/০১"/>
           </label>
+          {kind === "testimonial" && <>
+          <div className="rounded-xl border p-3 grid gap-3">
+            <b>জেএসসি পরীক্ষার তথ্য (ঐচ্ছিক)</b>
+            <div className="grid gap-3 md:grid-cols-2">
+              <label className="field">শিক্ষাবর্ষ<input value={jscYear} onChange={e=>setJscYear(e.target.value)} placeholder="যেমন: ২০২১"/></label>
+              <label className="field">শিক্ষা বোর্ড<select value={jscBoard} onChange={e=>setJscBoard(e.target.value)}><option value="">বোর্ড নির্বাচন করুন</option>{["ঢাকা","চট্টগ্রাম","কুমিল্লা","রাজশাহী","যশোর","বরিশাল","সিলেট","দিনাজপুর","ময়মনসিংহ"].map(v=><option key={v}>{v}</option>)}</select></label>
+              <label className="field">জেএসসি রোল নম্বর<input value={jscRoll} onChange={e=>setJscRoll(e.target.value)} /></label>
+              <label className="field">রেজিস্ট্রেশন নম্বর<input value={jscRegistration} onChange={e=>setJscRegistration(e.target.value)} /></label>
+              <label className="field">ফলাফল / GPA<input value={jscGpa} onChange={e=>setJscGpa(e.target.value)} /></label>
+            </div>
+          </div>
           <div className="rounded-xl border p-3 grid gap-3">
             <b>এসএসসি উত্তীর্ণ শিক্ষার্থীর তথ্য (ঐচ্ছিক)</b>
             <p className="muted text-xs mb-0">বোর্ডের সরকারি ফলাফল পোর্টালে তথ্য যাচাই করে নিচের ঘরগুলো পূরণ করুন। পোর্টালে CAPTCHA থাকায় এই প্যানেল থেকে স্বয়ংক্রিয়ভাবে ফলাফল আনা হচ্ছে না।</p>
@@ -117,6 +133,7 @@ export default function CertificateManager({ students = [] }) {
               </label>
             </div>
           </div>
+          </>}
           <div className="flex flex-wrap gap-2">
             <button type="button" className={"btn "+(entryMode==="existing"?"primary":"")} onClick={()=>setEntryMode("existing")}>বর্তমান শিক্ষার্থী নির্বাচন</button>
             <button type="button" className={"btn "+(entryMode==="manual"?"primary":"")} onClick={()=>{setEntryMode("manual");setStudentId("");}}>পুরোনো / এসএসসি পাস শিক্ষার্থীর তথ্য লিখুন</button>
@@ -209,6 +226,7 @@ export default function CertificateManager({ students = [] }) {
             <p>আমি তার ভবিষ্যৎ জীবনের সর্বাঙ্গীণ সাফল্য কামনা করি।</p>
           </div> : <div className="hmrs-certificate-body">
             <p>এই মর্মে প্রত্যয়ন করা যাচ্ছে যে, <b>{student.name}</b>, পিতা: <b>{student.fatherName || "................"}</b>, মাতা: <b>{student.motherName || "................"}</b>, অত্র বিদ্যালয়ের {grade} শ্রেণির একজন শিক্ষার্থী। তার শ্রেণি রোল নম্বর <b>{roll}</b>{group ? <> এবং বিভাগ <b>{group}</b></> : null}।</p>
+            {(jscBoard||jscYear||jscRoll||jscRegistration||jscGpa)&&<p>জেএসসি পরীক্ষার তথ্য: বোর্ড <b>{jscBoard||"................"}</b>, শিক্ষাবর্ষ <b>{jscYear||"................"}</b>, বোর্ড রোল <b>{jscRoll||"................"}</b>, রেজিস্ট্রেশন নম্বর <b>{jscRegistration||"................"}</b>, GPA <b>{jscGpa||"................"}</b>।</p>}
             {(sscCenter||sscRoll||sscRegistration||sscBoard||sscYear||sscGpa||sscResult)&&<p>{sscExam} পরীক্ষার তথ্য: বোর্ড <b>{sscBoard}</b>, শিক্ষাবর্ষ <b>{sscYear||"................"}</b>, কেন্দ্র <b>{sscCenter||"................"}</b>, বোর্ড রোল <b>{sscRoll||"................"}</b>, রেজিস্ট্রেশন নম্বর <b>{sscRegistration||"................"}</b>, বিভাগ <b>{sscGroup||"................"}</b>, ফলাফল <b>{sscResult}</b>, GPA <b>{sscGpa||"................"}</b>।</p>}
             <p>{conduct}</p>
             {remarks && <p>{remarks}</p>}
