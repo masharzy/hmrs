@@ -21,12 +21,12 @@ export default function CertificateManager({ students = [] }) {
   const [sscCenter, setSscCenter] = useState("");
   const [sscRoll, setSscRoll] = useState("");
   const [sscRegistration, setSscRegistration] = useState("");
-  const [sscBoard, setSscBoard] = useState("ঢাকা");
+  const [sscBoard, setSscBoard] = useState("");
   const [sscYear, setSscYear] = useState("");
   const [sscExam, setSscExam] = useState("এসএসসি");
   const [sscGroup, setSscGroup] = useState("");
   const [sscGpa, setSscGpa] = useState("");
-  const [sscResult, setSscResult] = useState("উত্তীর্ণ");
+  const [sscResult, setSscResult] = useState("");
   const [leavingDate, setLeavingDate] = useState("");
   const [reason, setReason] = useState("অভিভাবকের আবেদনের পরিপ্রেক্ষিতে");
   const [conduct, setConduct] = useState("তার আচরণ, চরিত্র ও নৈতিকতা সন্তোষজনক।");
@@ -81,7 +81,7 @@ export default function CertificateManager({ students = [] }) {
               </label>
               <label className="field">শিক্ষা বোর্ড
                 <select value={sscBoard} onChange={e=>setSscBoard(e.target.value)}>
-                  {["ঢাকা","চট্টগ্রাম","কুমিল্লা","রাজশাহী","যশোর","বরিশাল","সিলেট","দিনাজপুর","ময়মনসিংহ","মাদ্রাসা","কারিগরি"].map(v=><option key={v}>{v}</option>)}
+                  <option value="">বোর্ড নির্বাচন করুন</option>{["ঢাকা","চট্টগ্রাম","কুমিল্লা","রাজশাহী","যশোর","বরিশাল","সিলেট","দিনাজপুর","ময়মনসিংহ","মাদ্রাসা","কারিগরি"].map(v=><option key={v}>{v}</option>)}
                 </select>
               </label>
               <label className="field">বিভাগ
@@ -94,7 +94,7 @@ export default function CertificateManager({ students = [] }) {
               </label>
               <label className="field">ফলাফলের অবস্থা
                 <select value={sscResult} onChange={e=>setSscResult(e.target.value)}>
-                  <option value="উত্তীর্ণ">উত্তীর্ণ</option><option value="অনুত্তীর্ণ">অনুত্তীর্ণ</option>
+                  <option value="">নির্বাচন করুন</option><option value="উত্তীর্ণ">উত্তীর্ণ</option><option value="অনুত্তীর্ণ">অনুত্তীর্ণ</option>
                 </select>
               </label>
             </div>
