@@ -18,6 +18,9 @@ export default function CertificateManager({ students = [] }) {
   const [query, setQuery] = useState("");
   const [issueDate, setIssueDate] = useState(todayDhaka);
   const [serial, setSerial] = useState("");
+  const [sscCenter, setSscCenter] = useState("");
+  const [sscRoll, setSscRoll] = useState("");
+  const [sscRegistration, setSscRegistration] = useState("");
   const [leavingDate, setLeavingDate] = useState("");
   const [reason, setReason] = useState("অভিভাবকের আবেদনের পরিপ্রেক্ষিতে");
   const [conduct, setConduct] = useState("তার আচরণ, চরিত্র ও নৈতিকতা সন্তোষজনক।");
@@ -57,6 +60,21 @@ export default function CertificateManager({ students = [] }) {
           <label className="field">স্মারক / ক্রমিক নম্বর (ঐচ্ছিক)
             <input value={serial} onChange={e => setSerial(e.target.value)} placeholder="যেমন: HMRS/২০২৬/০১"/>
           </label>
+          <div className="rounded-xl border p-3 grid gap-3">
+            <b>এসএসসি উত্তীর্ণ শিক্ষার্থীর তথ্য (ঐচ্ছিক)</b>
+            <p className="muted text-xs mb-0">এসএসসি পাস শিক্ষার্থীর সনদে কেন্দ্র, বোর্ড রোল ও রেজিস্ট্রেশন নম্বর লিখুন।</p>
+            <label className="field">পরীক্ষার কেন্দ্র
+              <input value={sscCenter} onChange={e=>setSscCenter(e.target.value)} placeholder="কেন্দ্রের নাম বা নম্বর"/>
+            </label>
+            <div className="grid gap-3 md:grid-cols-2">
+              <label className="field">এসএসসি রোল নম্বর
+                <input value={sscRoll} onChange={e=>setSscRoll(e.target.value)} placeholder="বোর্ড রোল নম্বর"/>
+              </label>
+              <label className="field">এসএসসি রেজিস্ট্রেশন নম্বর
+                <input value={sscRegistration} onChange={e=>setSscRegistration(e.target.value)} placeholder="রেজিস্ট্রেশন নম্বর"/>
+              </label>
+            </div>
+          </div>
           <label className="field">শিক্ষার্থী খুঁজুন
             <div className="relative"><Search size={16} className="absolute left-3 top-3 text-slate-400"/><input className="pl-9" value={query} onChange={e => setQuery(e.target.value)} placeholder="নাম, শ্রেণি, রোল বা ফোন"/></div>
           </label>
@@ -105,11 +123,13 @@ export default function CertificateManager({ students = [] }) {
           </header>
           {kind === "transfer" ? <div className="hmrs-certificate-body">
             <p>এই মর্মে প্রত্যয়ন করা যাচ্ছে যে, <b>{student.name}</b>, পিতা: <b>{student.fatherName || "................"}</b>, মাতা: <b>{student.motherName || "................"}</b>, এই বিদ্যালয়ের একজন শিক্ষার্থী। সে {grade} শ্রেণিতে {group ? group + " বিভাগে " : ""}অধ্যয়নরত ছিল। তার শ্রেণি রোল নম্বর <b>{roll}</b>{student.birthRegistration ? <> এবং জন্মনিবন্ধন নম্বর <b>{toBanglaDigits(student.birthRegistration)}</b></> : null}।</p>
+            {(sscCenter||sscRoll||sscRegistration)&&<p>এসএসসি পরীক্ষার তথ্য: কেন্দ্র <b>{sscCenter||"................"}</b>, বোর্ড রোল <b>{sscRoll||"................"}</b>, রেজিস্ট্রেশন নম্বর <b>{sscRegistration||"................"}</b>।</p>}
             <p>তার বিদ্যালয় ত্যাগের তারিখ <b>{bnDate(leavingDate)}</b>। <b>{reason || "................................"}</b> কারণে তাকে এই ছাড়পত্র প্রদান করা হলো।</p>
             {remarks && <p>{remarks}</p>}
             <p>আমি তার ভবিষ্যৎ জীবনের সর্বাঙ্গীণ সাফল্য কামনা করি।</p>
           </div> : <div className="hmrs-certificate-body">
             <p>এই মর্মে প্রত্যয়ন করা যাচ্ছে যে, <b>{student.name}</b>, পিতা: <b>{student.fatherName || "................"}</b>, মাতা: <b>{student.motherName || "................"}</b>, অত্র বিদ্যালয়ের {grade} শ্রেণির একজন শিক্ষার্থী। তার শ্রেণি রোল নম্বর <b>{roll}</b>{group ? <> এবং বিভাগ <b>{group}</b></> : null}।</p>
+            {(sscCenter||sscRoll||sscRegistration)&&<p>এসএসসি পরীক্ষার তথ্য: কেন্দ্র <b>{sscCenter||"................"}</b>, বোর্ড রোল <b>{sscRoll||"................"}</b>, রেজিস্ট্রেশন নম্বর <b>{sscRegistration||"................"}</b>।</p>}
             <p>{conduct}</p>
             {remarks && <p>{remarks}</p>}
             <p>আমি তার উজ্জ্বল ভবিষ্যৎ ও জীবনের সর্বাঙ্গীণ সাফল্য কামনা করি।</p>
