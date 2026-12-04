@@ -358,3 +358,21 @@
 .hmrs-console.has-horizontal-admin-nav .hmrs-console-main{width:min(calc(100% - 56px),1290px);padding-top:25px}
 @media(max-width:720px){.hmrs-admin-pillbar{padding:12px 14px;gap:11px}.hmrs-admin-pills{gap:8px}.hmrs-admin-pill{min-height:42px;padding:8px 13px;font-size:12px}.hmrs-console.has-horizontal-admin-nav .hmrs-console-main{width:calc(100% - 28px);padding-top:19px}}
 @media(prefers-reduced-motion:reduce){.hmrs-admin-pill{transition:none}}
+
+/* Strong layout reset for the shared, screenshot-style pill navigation. */
+.hmrs-console.has-horizontal-admin-nav{display:block!important;width:100%;min-height:100dvh}
+.hmrs-console.has-horizontal-admin-nav>.hmrs-console-workspace{display:block!important;width:100%!important;min-width:0!important;margin:0!important}
+.hmrs-console.has-horizontal-admin-nav .hmrs-console-sidebar,.hmrs-console.has-horizontal-admin-nav .hmrs-mobile-dock{display:none!important}
+.hmrs-console.has-horizontal-admin-nav .hmrs-admin-pillbar{position:relative;z-index:5;width:100%;box-sizing:border-box}
+.hmrs-console.has-horizontal-admin-nav .hmrs-console-main{display:block!important;width:min(100% - 56px,1290px)!important;max-width:1290px!important;margin:0 auto!important}
+@media(max-width:720px){.hmrs-console.has-horizontal-admin-nav .hmrs-console-main{width:calc(100% - 28px)!important;margin:0 auto!important}}
+.site-menu-trigger{display:inline-flex!important;align-items:center;gap:7px;min-width:86px}
+.site-menu-panel{position:absolute;top:calc(100% + 1px);right:max(12px,calc((100vw - 1180px)/2));z-index:80;width:min(440px,calc(100vw - 24px));max-height:min(78dvh,680px);overflow:auto;padding:16px;background:#fff;border:1px solid #e2ebe7;border-radius:0 0 14px 14px;box-shadow:0 18px 45px #102c241f}
+.site-menu-main{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:13px;border-bottom:1px solid #edf1ef}
+.site-menu-main a{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:8px;background:#f5f8f7;color:#304b43;font-size:13px;font-weight:650}
+.site-menu-login-title{display:flex;align-items:center;gap:8px;margin:14px 0 10px;color:#176b61;font-size:13px;font-weight:800}
+.site-menu-login-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.site-menu-login-grid a{display:flex;align-items:center;gap:9px;min-height:45px;padding:9px 11px;border:1px solid #e3ebe7;border-radius:9px;color:#304b43;font-size:12px;font-weight:650;background:#fff}
+.site-menu-login-grid a:hover{background:#eff7f2;border-color:#b8d6c7}
+.site-menu-login-grid a svg{flex:none;color:#176b61}
+@media(max-width:480px){.site-menu-panel{right:8px;width:calc(100vw - 16px);padding:13px}.site-menu-login-grid{grid-template-columns:1fr}.site-menu-login-grid a{min-height:43px}}
