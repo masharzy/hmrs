@@ -339,3 +339,22 @@
 @media(max-width:720px){.routine-admin{gap:15px}.routine-admin-title,.routine-editor-body{padding:16px}.routine-editor-body .form-grid{grid-template-columns:1fr}.routine-editor-body .form-grid>.field:last-child:nth-child(3){grid-column:auto}.routine-admin-card{gap:11px;padding:10px;min-height:137px}.routine-card-thumb{width:97px}.routine-upload-preview{height:245px}.routine-form-actions .btn{flex:1}}
 
 .hmrs-topbar-refresh{display:inline-grid;place-items:center;width:32px;height:32px;border:1px solid #deebe7;border-radius:8px;background:#fff;color:#0c6c64;cursor:pointer;flex:none}
+
+
+/* Screenshot-inspired horizontal pill navigation shared by all staff/admin panels. */
+.hmrs-console.has-horizontal-admin-nav{display:block;min-height:100dvh}
+.hmrs-console.has-horizontal-admin-nav .hmrs-console-sidebar,.hmrs-console.has-horizontal-admin-nav .hmrs-mobile-dock{display:none!important}
+.hmrs-admin-pillbar{background:#fff;border-bottom:1px solid #e4ebee;padding:13px max(18px,calc((100vw - 1290px)/2));display:grid;gap:13px}
+.hmrs-admin-identity{display:flex;align-items:center;gap:10px;min-width:0}
+.hmrs-admin-identity>span:nth-child(2){display:grid;gap:1px;min-width:0;flex:1}
+.hmrs-admin-identity strong{font-size:13px;color:#253d49;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hmrs-admin-identity small{font-size:10px;color:#84949c}
+.hmrs-admin-identity>button{display:flex;align-items:center;gap:6px;border:1px solid #e4eaec;background:#fff;color:#6d7d86;border-radius:8px;padding:7px 11px;font-size:11px;font-weight:750}
+.hmrs-admin-pills{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.hmrs-admin-pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:43px;padding:9px 16px;border:1px solid #e0e6ea;border-radius:999px;background:#fff;color:#364653;font-size:13px;font-weight:600;white-space:nowrap;transition:background .14s,border-color .14s,color .14s}
+.hmrs-admin-pill:hover{background:#f5f8fb;border-color:#cbd7de}
+.hmrs-admin-pill.is-active{background:#5146df;border-color:#5146df;color:#fff;box-shadow:0 3px 9px #5146df30}
+.hmrs-admin-pill svg{flex:none}
+.hmrs-console.has-horizontal-admin-nav .hmrs-console-main{width:min(calc(100% - 56px),1290px);padding-top:25px}
+@media(max-width:720px){.hmrs-admin-pillbar{padding:12px 14px;gap:11px}.hmrs-admin-pills{gap:8px}.hmrs-admin-pill{min-height:42px;padding:8px 13px;font-size:12px}.hmrs-console.has-horizontal-admin-nav .hmrs-console-main{width:calc(100% - 28px);padding-top:19px}}
+@media(prefers-reduced-motion:reduce){.hmrs-admin-pill{transition:none}}
