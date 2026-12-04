@@ -85,7 +85,8 @@ export default function DashboardShell({actor,roleName,routes,active,loading=fal
    </div>)}
   </nav>;
  }
- return <div className="hmrs-console">
+ const horizontalAdminNav=!["student","guardian"].includes(actor.role);
+ return <div className={"hmrs-console"+(horizontalAdminNav?" has-horizontal-admin-nav":"")}>
   <aside className="hmrs-console-sidebar" aria-label="Admin Sidebar">
    <DashboardRouteLink href="/dashboard/overview" className="hmrs-console-brand" onNavigate={onNavigate}>
     <span className="hmrs-brand-emblem"><GraduationCap size={24}/></span>
@@ -119,6 +120,12 @@ export default function DashboardShell({actor,roleName,routes,active,loading=fal
     </div>
     {loading&&<div className="hmrs-top-progress" role="progressbar" aria-label="Loading data"/>}
    </header>
+   {horizontalAdminNav&&<div className="hmrs-admin-pillbar">
+    <div className="hmrs-admin-identity"><span className="hmrs-user-avatar">{(actor.name||"U").slice(0,1)}</span><span><strong>{actor.name||"User"}</strong><small>{roleName}</small></span><button type="button" onClick={onLogout}><LogOut size={15}/> Logout</button></div>
+    <nav className="hmrs-admin-pills" aria-label="Administrative panel navigation">
+     {routes.map(([key,label,Icon])=><DashboardRouteLink key={key} href={"/dashboard/"+key} className={"hmrs-admin-pill"+(active===key?" is-active":"")} aria-current={active===key?"page":undefined} onNavigate={onNavigate}><Icon size={17}/><span>{label}</span></DashboardRouteLink>)}
+    </nav>
+   </div>}
    <main className="hmrs-console-main" id="dashboard-main">
     {active!=="marks"&&<div className="hmrs-console-pagehead">
      <div className="hmrs-pagehead-copy"><span className="hmrs-pagehead-eyebrow">School Management <span aria-hidden="true">/</span> {roleName}</span>
