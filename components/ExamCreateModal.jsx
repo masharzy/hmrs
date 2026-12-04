@@ -5,8 +5,9 @@ import {enGrade} from "../lib/result-english.js";
 const GRADES=[6,7,8,9,10];
 export default function ExamCreateModal({actor,working,onClose,onCreate,exam=null}){
  const [name,setName]=useState(exam?.name||"");
- const available=actor.role==="principal"?GRADES:GRADES.filter(n=>(actor.classTeacherClasses||actor.assignedClasses||[]).map(Number).includes(n));
- const [scopeGrade,setScopeGrade]=useState(exam?(exam.scopeGrade?String(exam.scopeGrade):"all"):(actor.role==="principal"?"all":String(available[0]||"")));
+ const canManageNames=["principal","assistant_principal","staff_manager"].includes(actor.role);
+ const available=canManageNames?GRADES:GRADES.filter(n=>(actor.classTeacherClasses||actor.assignedClasses||[]).map(Number).includes(n));
+ const [scopeGrade,setScopeGrade]=useState(exam?(exam.scopeGrade?String(exam.scopeGrade):"all"):(canManageNames?"all":String(available[0]||"")));
  const [error,setError]=useState("");
  async function submit(event){
   event.preventDefault();setError("");
@@ -29,7 +30,7 @@ export default function ExamCreateModal({actor,working,onClose,onCreate,exam=nul
       <h3>Eligible Classes</h3>
       <p>Choose all classes or one class.</p>
       <div className="hmrs-exam-scope-grid">
-       {actor.role==="principal"&&<button type="button" aria-pressed={scopeGrade==="all"} className={"hmrs-exam-scope-option "+(scopeGrade==="all"?"selected":"")}
+       {canManageNames&&<button type="button" aria-pressed={scopeGrade==="all"} className={"hmrs-exam-scope-option "+(scopeGrade==="all"?"selected":"")}
         onClick={()=>setScopeGrade("all")}><span>All Classes</span>{scopeGrade==="all"&&<Check size={14}/>}</button>}
        {available.map(g=><button type="button" key={g} aria-pressed={scopeGrade===String(g)}
         className={"hmrs-exam-scope-option "+(scopeGrade===String(g)?"selected":"")} onClick={()=>setScopeGrade(String(g))}>

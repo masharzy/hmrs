@@ -7,7 +7,7 @@ export default function ExamManager({actor,exams,working,onCreate,onEdit,onDelet
  return <section className="hmrs-exam-manager">
   <div className="hmrs-results-page-head">
    <div><h2>Exams</h2><p>Create and manage exams separately from marks entry.</p></div>
-   {(actor.role==="principal"||actor.role==="class_teacher")&&
+   {(["principal","assistant_principal","staff_manager"].includes(actor.role))&&
     <button className="btn primary" type="button" onClick={onCreate} disabled={working}><Plus size={16}/> Create Exam</button>}
   </div>
   {!exams.length?<div className="panel empty">No exams yet. Create your first exam to start adding marks.</div>:
@@ -22,7 +22,7 @@ export default function ExamManager({actor,exams,working,onCreate,onEdit,onDelet
       <DashboardRouteLink href="/dashboard/marks" className="btn sm" onNavigate={()=>onSelect(exam.id)}>
        <FilePenLine size={15}/> Marks
       </DashboardRouteLink>
-      {(actor.role==="principal"||exam.createdBy===actor.uid)&&
+      {(["principal","assistant_principal","staff_manager"].includes(actor.role))&&
        <button type="button" className="btn sm" disabled={working} onClick={()=>onEdit(exam)}><Pencil size={14}/> Edit</button>}
       {actor.role==="principal"&&<button type="button" className="btn sm danger" disabled={working}
        onClick={()=>onDelete(exam)}><Trash2 size={14}/> Delete</button>}
