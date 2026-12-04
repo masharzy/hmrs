@@ -343,9 +343,12 @@ export default function DashboardPortal() {
  const visiblePage=Math.min(page,Math.max(1,Math.ceil(filtered.length/25)));
  const pageItems=filtered.slice((visiblePage-1)*25,visiblePage*25);
  const admissions=data.admissions||[];
- const filteredAdmissions=useMemo(()=>admissions.filter(a=>
-  (!admissionGrade||Number(a.grade)===Number(admissionGrade))&&(!admissionGroup||a.group===admissionGroup)
- ),[admissions,admissionGrade,admissionGroup]);
+ const filteredAdmissions=useMemo(()=>admissions
+  .filter(a=>(!admissionGrade||Number(a.grade)===Number(admissionGrade))&&(!admissionGroup||a.group===admissionGroup))
+  // Keep every pending application ahead of approved/rejected applications.
+  .sort((a,b)=>(a.status==="pending"?0:1)-(b.status==="pending"?0:1)),
+ [admissions,admissionGrade,admissionGroup]);
+ const pendingAdmissionCount=filteredAdmissions.filter(a=>a.status==="pending").length;
  const admissionsCurrentPage=Math.min(admissionsPage,Math.max(1,Math.ceil(filteredAdmissions.length/20)));
  const exam=exams.find(e=>e.id===examId);
  const individualStudents=students.filter(s=>!!exam&&examAppliesToStudent(exam,s)&&
@@ -557,7 +560,7 @@ export default function DashboardPortal() {
        </>}
        {tab==="admissions"&&<>
         <div className="hmrs-admission-head">
-         <div><h2 className="section-title">Approve Admission</h2><p className="muted text-xs">{toAsciiDigits(filteredAdmissions.length)} applications</p>
+         <div><h2 className="section-title">Approve Admission</h2><p className="muted text-xs">{toAsciiDigits(pendingAdmissionCount)} Pending · {toAsciiDigits(filteredAdmissions.length-pendingAdmissionCount)} অন্যান্য · মোট {toAsciiDigits(filteredAdmissions.length)}টি আবেদন</p>
           {actor.role==="principal"&&<button type="button" className="btn sm danger mt-2" disabled={working} onClick={async()=>{
             if(!confirm("স্থায়ীভাবে সব Reject করা আবেদন এবং যেসব শিক্ষার্থীর রেকর্ড মুছে ফেলা হয়েছে তাদের সংশ্লিষ্ট আবেদনও মুছে যাবে। এই কাজ ফিরিয়ে আনা যাবে না। চালিয়ে যাবেন?"))return;
             const result=await mutate("application.cleanup",{});
