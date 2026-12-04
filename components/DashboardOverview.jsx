@@ -12,7 +12,7 @@ const links={
  finance:{label:"Finance",desc:"Accounts and student dues",Icon:Wallet}
 };
 const metrics=[
- {key:"students",label:"Total Students",Icon:Users,meta:"Enrolled students"},
+ {key:"students",label:"Active Students",Icon:Users,meta:"Your assigned homeroom classes"},
  {key:"applications",label:"Pending Applications",Icon:ClipboardCheck,meta:"Awaiting approval"},
  {key:"present",label:"Present Today",Icon:CalendarCheck2,meta:"Attendance recorded"},
  {key:"absent",label:"Absent / Left Early",Icon:FileText,meta:"Today's attendance"}
@@ -21,6 +21,7 @@ export default function DashboardOverview({actor,summary={},routes=[]}){
  const keys=new Set(routes.map(([key])=>key));
  const shortcutKeys=["students","admissions","attendance","exams","marks","finance"].filter(key=>keys.has(key));
  const isPrincipal=actor?.role==="principal";
+ const isClassTeacher=actor?.role==="class_teacher";
  return <div className="hmrs-overview">
   <section className="hmrs-overview-hero">
    <div className="hmrs-overview-hero-copy">
@@ -40,7 +41,7 @@ export default function DashboardOverview({actor,summary={},routes=[]}){
   </section>
 
   <div className="hmrs-overview-stats">
-   {metrics.filter(item=>item.key!=="applications"||keys.has("admissions")).map(({key,label,Icon,meta})=><div className="hmrs-overview-stat" key={key}>
+   {metrics.filter(item=>isClassTeacher?item.key==="students":item.key!=="applications"||keys.has("admissions")).map(({key,label,Icon,meta})=><div className="hmrs-overview-stat" key={key}>
     <div className="hmrs-stat-icon"><Icon size={20}/></div>
     <span className="hmrs-stat-label">{label}</span>
     <strong>{toAsciiDigits(summary[key]??0)}</strong>
