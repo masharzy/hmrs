@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, ChevronRight, GraduationCap, LayoutDashboard, LogOut, Menu, RefreshCw, School, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronRight, GraduationCap, LayoutDashboard, LogOut, Menu, RefreshCw, School, X, ShieldCheck, UserCog, UsersRound, UserRound, BookOpen } from "lucide-react";
 
 const descriptions={
  overview:"Key information and daily tasks in one place",
@@ -47,6 +47,7 @@ export function DashboardRouteLink({href,children,onNavigate,...rest}){
 
 export default function DashboardShell({actor,roleName,routes,active,loading=false,onNavigate,onRefresh,onLogout,children}){
  const [menuOpen,setMenuOpen]=useState(false);
+ const [loginMenuOpen,setLoginMenuOpen]=useState(false);
  const drawerCloseButton=useRef(null);
  const activeItem=routes.find(([key])=>key===active);
  const heading=activeItem?.[1]||"Dashboard";
@@ -86,6 +87,7 @@ export default function DashboardShell({actor,roleName,routes,active,loading=fal
   </nav>;
  }
  const horizontalAdminNav=!["student","guardian"].includes(actor.role);
+ const loginLinks=[["প্রধান শিক্ষক","/login/principal",ShieldCheck],["সহকারী প্রধান শিক্ষক","/login/assistant_principal",UserCog],["স্টাফ ম্যানেজার","/login/staff_manager",ShieldCheck],["শ্রেণি শিক্ষক","/login/class_teacher",UsersRound],["বিষয় শিক্ষক","/login/teacher",UserRound],["অভিভাবক","/login/guardian",UsersRound],["শিক্ষার্থী","/login/student",GraduationCap]];
  return <div className={"hmrs-console"+(horizontalAdminNav?" has-horizontal-admin-nav":"")}>
   <aside className="hmrs-console-sidebar" aria-label="Admin Sidebar">
    <DashboardRouteLink href="/dashboard/overview" className="hmrs-console-brand" onNavigate={onNavigate}>
@@ -116,6 +118,14 @@ export default function DashboardShell({actor,roleName,routes,active,loading=fal
      {/* Marks keeps its title only in the top bar, so refresh lives here. */}
      {active==="marks"&&<button type="button" className="hmrs-topbar-refresh" onClick={onRefresh} title="Refresh Data" aria-label="Refresh Data"><RefreshCw size={16}/></button>}
      <span className="hmrs-topbar-role">{roleName}</span>
+     <div className="hmrs-topbar-login-menu">
+      <button type="button" className="hmrs-topbar-login-trigger" aria-expanded={loginMenuOpen} aria-controls="hmrs-all-login-menu" onClick={()=>setLoginMenuOpen(v=>!v)} title="সকল লগইন"><Menu size={18}/><span>মেনু</span></button>
+      {loginMenuOpen&&<><button className="hmrs-login-menu-dismiss" type="button" aria-label="মেনু বন্ধ করুন" onClick={()=>setLoginMenuOpen(false)}/><div className="hmrs-topbar-login-dropdown" id="hmrs-all-login-menu">
+       <strong><BookOpen size={16}/> সকল লগইন</strong>
+       {loginLinks.map(([label,href,Icon])=><Link key={href} href={href} onClick={()=>setLoginMenuOpen(false)}><Icon size={17}/>{label}</Link>)}
+       <Link href="/" onClick={()=>setLoginMenuOpen(false)}><School size={17}/> মূল ওয়েবসাইট</Link>
+      </div></>}
+     </div>
      <button type="button" className="hmrs-topbar-logout" onClick={onLogout} title="Log Out" aria-label="Log Out"><LogOut size={18}/></button>
     </div>
     {loading&&<div className="hmrs-top-progress" role="progressbar" aria-label="Loading data"/>}
