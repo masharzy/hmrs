@@ -376,3 +376,26 @@
 .site-menu-login-grid a:hover{background:#eff7f2;border-color:#b8d6c7}
 .site-menu-login-grid a svg{flex:none;color:#176b61}
 @media(max-width:480px){.site-menu-panel{right:8px;width:calc(100vw - 16px);padding:13px}.site-menu-login-grid{grid-template-columns:1fr}.site-menu-login-grid a{min-height:43px}}
+
+/* Final dashboard shell layout: full-width workspace with shared pill tabs. */
+.hmrs-console.has-horizontal-admin-nav{display:block!important;min-height:100dvh;width:100%;background:#f5f7f9}
+.hmrs-console.has-horizontal-admin-nav>.hmrs-console-sidebar{display:none!important}
+.hmrs-console.has-horizontal-admin-nav>.hmrs-console-workspace{display:block!important;width:100%!important;min-width:0!important;margin:0!important}
+.hmrs-console.has-horizontal-admin-nav .hmrs-console-topbar{width:100%;box-sizing:border-box;padding-inline:max(16px,calc((100vw - 1290px)/2));}
+.hmrs-console.has-horizontal-admin-nav .hmrs-admin-pillbar{display:grid!important;width:100%;box-sizing:border-box;background:#fff;border-bottom:1px solid #e4ebee;padding:13px max(18px,calc((100vw - 1290px)/2));gap:13px}
+.hmrs-console.has-horizontal-admin-nav .hmrs-admin-pills{display:flex;flex-flow:row wrap;align-items:center;gap:9px}
+.hmrs-console.has-horizontal-admin-nav .hmrs-admin-pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:43px;padding:9px 16px;border:1px solid #e0e6ea;border-radius:999px;background:#fff;color:#364653;font-size:13px;font-weight:650;white-space:nowrap}
+.hmrs-console.has-horizontal-admin-nav .hmrs-admin-pill.is-active{background:#5146df;border-color:#5146df;color:#fff;box-shadow:0 3px 9px #5146df30}
+.hmrs-console.has-horizontal-admin-nav .hmrs-mobile-dock{display:none!important}
+.hmrs-console.has-horizontal-admin-nav .hmrs-console-main{display:block!important;width:min(calc(100% - 56px),1290px)!important;max-width:1290px!important;margin:0 auto!important;padding-top:25px}
+.hmrs-topbar-login-menu{position:relative;z-index:95}
+.hmrs-topbar-login-trigger{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 10px;border:1px solid #e4eaec;border-radius:9px;background:#fff;color:#526871;font-size:11px;font-weight:750;cursor:pointer}
+.hmrs-topbar-login-trigger:hover{background:#eef7f4;color:#0c7368}
+.hmrs-login-menu-dismiss{position:fixed;inset:0;z-index:90;border:0;background:transparent;cursor:default}
+.hmrs-topbar-login-dropdown{position:absolute;top:calc(100% + 9px);right:0;z-index:100;width:min(290px,calc(100vw - 28px));max-height:70dvh;overflow:auto;padding:12px;background:#fff;border:1px solid #e2ebe7;border-radius:12px;box-shadow:0 16px 42px #102c2426;display:grid;gap:5px}
+.hmrs-topbar-login-dropdown>strong{display:flex;align-items:center;gap:8px;padding:7px 8px 10px;color:#176b61;font-size:13px;border-bottom:1px solid #edf1ef;margin-bottom:4px}
+.hmrs-topbar-login-dropdown>a{display:flex;align-items:center;gap:10px;min-height:40px;padding:8px 10px;border-radius:8px;color:#304b43;font-size:12px;font-weight:650}
+.hmrs-topbar-login-dropdown>a:hover{background:#eff7f2}
+.hmrs-topbar-login-dropdown>a svg{color:#176b61;flex:none}
+@media(max-width:720px){.hmrs-console.has-horizontal-admin-nav .hmrs-console-topbar{padding-inline:12px;gap:8px}.hmrs-console.has-horizontal-admin-nav .hmrs-topbar-date{display:none}.hmrs-console.has-horizontal-admin-nav .hmrs-console-main{width:calc(100% - 28px)!important;padding-top:19px}.hmrs-console.has-horizontal-admin-nav .hmrs-admin-pillbar{padding:12px 14px;gap:11px}.hmrs-console.has-horizontal-admin-nav .hmrs-admin-pill{min-height:41px;padding:8px 12px;font-size:12px}.hmrs-console.has-horizontal-admin-nav .hmrs-admin-identity>button{padding:6px 8px}}
+@media(max-width:420px){.hmrs-console.has-horizontal-admin-nav .hmrs-topbar-role{display:none}.hmrs-console.has-horizontal-admin-nav .hmrs-topbar-location{gap:6px}.hmrs-console.has-horizontal-admin-nav .hmrs-topbar-home{font-size:10px}}
