@@ -1158,14 +1158,13 @@ export async function POST(req) {
       return json({ ok: true, notification });
     }
     if (action === "exam.create") {
-      needRole(actor, ["principal", "class_teacher"]);
+      needRole(actor, ["principal", "assistant_principal", "staff_manager"]);
       const name=cleanText(body.name,130);
       if(!name)return fail("পরীক্ষার নাম লিখুন");
       const raw=body.scopeGrade??"all";
       const scopeGrade=raw==="all"||raw===""?null:parseBanglaNumber(raw);
       if(scopeGrade!==null&&![6,7,8,9,10].includes(scopeGrade))return fail("সঠিক শ্রেণি নির্বাচন করুন");
-      if(actor.role!=="principal"&&(scopeGrade===null||!canManageHomeroom(actor,scopeGrade)))
-       return fail("শুধু নিজের দায়িত্বপ্রাপ্ত শ্রেণির জন্য পরীক্ষা তৈরি করতে পারবেন",403);
+      if(!["principal","assistant_principal","staff_manager"].includes(actor.role))return fail("পরীক্ষা তৈরি করার অনুমতি নেই",403);
       const ref=await store.collection("exams").add({name,scopeGrade,year:new Date().getFullYear(),
        published:false,publicationVersion:0,createdAt:iso(),createdBy:actor.uid});
       await audit(actor,action,ref.id);
@@ -1181,8 +1180,7 @@ export async function POST(req) {
       const ref=store.collection("exams").doc(id);
       const snap=await ref.get();
       if(!snap.exists||snap.data().deleted)return fail("Exam not found",404);
-      if(actor.role!=="principal"&&(snap.data().createdBy!==actor.uid||scopeGrade===null||
-        !canManageHomeroom(actor,scopeGrade)))return fail("Not permitted to edit this exam",403);
+      if(!["principal","assistant_principal","staff_manager"].includes(actor.role))return fail("পরীক্ষার নাম বা তথ্য সম্পাদনার অনুমতি নেই",403);
       if((snap.data().scopeGrade??null)!==scopeGrade){
        const existing=await store.collection("marks").where("examId","==",id).limit(1).get();
        if(!existing.empty)return fail("Cannot change exam class after marks have been entered. You can still rename it.",409);
