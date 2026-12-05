@@ -1,6 +1,6 @@
 "use client";
 import {useMemo,useState} from "react";
-import {CalendarDays,Download,Plus} from "lucide-react";
+import {CalendarDays,Download,Plus,Trash2} from "lucide-react";
 
 const yearNow=()=>Number(new Intl.DateTimeFormat("en",{timeZone:"Asia/Dhaka",year:"numeric"}).format(new Date()));
 const today=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Dhaka",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -29,6 +29,12 @@ export default function StaffLeave({actor,requests=[],balances=[],staffUsers=[],
   if(!days||!reason.trim()){setMessage("সঠিক তারিখ ও ছুটির কারণ লিখুন।");return;}
   const result=await mutate("staff.leave.request",{startDate,endDate,type:"casual",reason:reason.trim()});
   if(result){setReason("");setStartDate(today());setEndDate(today());setMessage("ছুটির আবেদন জমা হয়েছে।");}
+ }
+ async function deleteRecord(item){
+  if(!window.confirm(`${item.staffName||"শিক্ষক"}-এর ${dateLabel(item.startDate)} থেকে ${dateLabel(item.endDate)} পর্যন্ত ছুটির রেকর্ডটি মুছে ফেলবেন?`))return;
+  setMessage("");
+  const result=await mutate("staff.leave.delete",{id:item.id});
+  if(result)setMessage("ছুটির রেকর্ড মুছে ফেলা হয়েছে।");
  }
  function exportExcel(){
   const rows=[["শিক্ষক","শুরুর তারিখ","শেষ তারিখ","দিন","কারণ"],...visibleRecords.map(item=>[item.staffName,dateLabel(item.startDate),dateLabel(item.endDate),item.days,item.reason])];
@@ -60,8 +66,8 @@ export default function StaffLeave({actor,requests=[],balances=[],staffUsers=[],
   </form>}
   <section className="panel p-4 grid gap-3">
    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold mb-0">Teacher Leave Records</h3>{manager&&<label className="field min-w-[220px]"><span>শিক্ষক নির্বাচন</span><select value={teacherUid} onChange={e=>setTeacherUid(e.target.value)}><option value="">সকল শিক্ষক</option>{staffUsers.map(user=><option key={user.id} value={user.id}>{user.name||"নাম নেই"}</option>)}</select></label>}</div>
-   <div className="table-wrap"><table><thead><tr><th>Teacher</th><th>Start</th><th>End</th><th>Days</th><th>Reason</th></tr></thead><tbody>
-    {visibleRecords.map(item=><tr key={item.id}><td>{item.staffName||"শিক্ষক"}</td><td>{dateLabel(item.startDate)}</td><td>{dateLabel(item.endDate)}</td><td>{Number(item.days||0)}</td><td>{item.reason||"—"}</td></tr>)}
+   <div className="table-wrap"><table><thead><tr><th>Teacher</th><th>Start</th><th>End</th><th>Days</th><th>Reason</th>{manager&&<th>Action</th>}</tr></thead><tbody>
+    {visibleRecords.map(item=><tr key={item.id}><td>{item.staffName||"শিক্ষক"}</td><td>{dateLabel(item.startDate)}</td><td>{dateLabel(item.endDate)}</td><td>{Number(item.days||0)}</td><td>{item.reason||"—"}</td>{manager&&<td><button type="button" className="btn danger sm" disabled={working} onClick={()=>deleteRecord(item)} aria-label="ছুটির রেকর্ড মুছুন"><Trash2 size={15}/> Delete</button></td>}</tr>)}
    </tbody></table></div>
    {!visibleRecords.length&&<p className="empty">এখনো কোনো অনুমোদিত ছুটির রেকর্ড নেই।</p>}
    <div className="border-t pt-3"><h3 className="font-bold mb-2">Total Leave (days)</h3><p className="text-lg mb-0">{manager?(selectedTeacher?.name?selectedTeacher.name+": ":"সকল শিক্ষক: "):((actor?.name||"আপনি")+": ")}<b>{totalDays.toLocaleString("bn-BD")}</b></p></div>
