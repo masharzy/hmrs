@@ -164,7 +164,7 @@ export default function DashboardPortal() {
  const [creatingExam,setCreatingExam]=useState(false),[editingExam,setEditingExam]=useState(null);
  const [selectedPublishedExam,setSelectedPublishedExam]=useState("");
  const [individualGrade,setIndividualGrade]=useState(""),[individualGroup,setIndividualGroup]=useState("");
- const [resultsView,setResultsView]=useState("summary"),[resultsGrade,setResultsGrade]=useState(""),[resultsGroup,setResultsGroup]=useState("");
+ const [resultsView,setResultsView]=useState("summary"),[resultsGrade,setResultsGrade]=useState(""),[resultsGroup,setResultsGroup]=useState(""),[selectedResultsStudent,setSelectedResultsStudent]=useState("");
  const [ledgerForm,setLedgerForm]=useState({type:"income",amount:"",grade:"6",description:""});
  const [photo,setPhoto]=useState(""),[photo2,setPhoto2]=useState(""),[subtitle,setSubtitle]=useState(""),[uploadFile,setUploadFile]=useState(null),[uploadFile2,setUploadFile2]=useState(null);
  const [staffGeofenceForm,setStaffGeofenceForm]=useState({latitude:"",longitude:"",radiusMeters:"150"});
@@ -366,6 +366,8 @@ export default function DashboardPortal() {
  },[chosen,resultMap]);
  const resultRows=useMemo(()=>students.filter(s=>!!exam&&examAppliesToStudent(exam,s)&&!!resultsGrade&&Number(s.grade)===Number(resultsGrade)&&(Number(resultsGrade)<9||!!resultsGroup&&s.group===resultsGroup)).map(student=>{const scores=Object.fromEntries((data.marks||[]).filter(m=>m.studentId===student.id).map(m=>[m.subjectId,m.scores]));let report=null;try{report=evaluateTranscript(student,scores)}catch{}return {student,report,scores}}).sort((a,b)=>Number(a.student.roll)-Number(b.student.roll)),[students,exam,resultsGrade,resultsGroup,data.marks]);
  const resultStats=useMemo(()=>({total:resultRows.length,passed:resultRows.filter(x=>x.report?.passed).length,failed:resultRows.filter(x=>x.report&&!x.report.passed).length,complete:resultRows.filter(x=>x.report?.complete).length}),[resultRows]);
+ const selectedResultsRow=resultRows.find(x=>x.student.id===selectedResultsStudent);
+ const selectedResultsMetrics=useMemo(()=>{if(!selectedResultsRow||actor?.role!=="principal")return null;try{return buildClassResultMetrics(selectedResultsRow.student,students,data.marks||[])}catch{return null}},[selectedResultsRow,students,data.marks,actor?.role]);
  const individualMetrics=useMemo(()=>{
   if(!chosen||actor?.role!=="principal")return null;
   try{return buildClassResultMetrics(chosen,students,data.marks||[])}catch{return null}
@@ -634,8 +636,8 @@ export default function DashboardPortal() {
          <h2 className="section-title">পরীক্ষার ফলাফল</h2>
          <Field label="পরীক্ষা নির্বাচন"><Select value={examId} onChange={changeExam} choices={options(exams.map(e=>[e.id,e.name+" · "+(examScopeGrade(e)?enGrade(examScopeGrade(e)):"সকল শ্রেণি")]),"পরীক্ষা নির্বাচন করুন")}/></Field>
          <div className="form-grid mt-3">
-          <Field label="শ্রেণি"><Select value={resultsGrade} onChange={v=>{setResultsGrade(v);setResultsGroup("");setSelectedStudent("");}} choices={[["","শ্রেণি নির্বাচন"],...gradeChoices.filter(([g])=>!exam||examAppliesToStudent(exam,{grade:Number(g)}))]}/></Field>
-          {Number(resultsGrade)>=9&&<Field label="বিভাগ"><Select value={resultsGroup} onChange={v=>{setResultsGroup(v);setSelectedStudent("");}} choices={[["","বিভাগ নির্বাচন"],["science","বিজ্ঞান"],["business","ব্যবসায় শিক্ষা"],["humanities","মানবিক"]]}/></Field>}
+          <Field label="শ্রেণি"><Select value={resultsGrade} onChange={v=>{setResultsGrade(v);setResultsGroup("");setSelectedResultsStudent("");}} choices={[["","শ্রেণি নির্বাচন"],...gradeChoices.filter(([g])=>!exam||examAppliesToStudent(exam,{grade:Number(g)}))]}/></Field>
+          {Number(resultsGrade)>=9&&<Field label="বিভাগ"><Select value={resultsGroup} onChange={v=>{setResultsGroup(v);setSelectedResultsStudent("");}} choices={[["","বিভাগ নির্বাচন"],["science","বিজ্ঞান"],["business","ব্যবসায় শিক্ষা"],["humanities","মানবিক"]]}/></Field>}
          </div>
          <div className="inline-actions mt-3" role="group" aria-label="ফলাফল দেখার ধরন">
           <button type="button" className={"btn "+(resultsView==="summary"?"primary":"")} onClick={()=>setResultsView("summary")}>সামারি</button>
@@ -649,8 +651,8 @@ export default function DashboardPortal() {
           {resultsView==="consolidated"&&<div className="table-wrap mt-4"><table><thead><tr><th>রোল</th><th>শিক্ষার্থীর নাম</th><th>মোট নম্বর</th><th>GPA</th><th>গ্রেড</th><th>অবস্থা</th></tr></thead><tbody>
            {resultRows.map(({student,report})=><tr key={student.id}><td>{enNumber(student.roll)}</td><td>{student.name}</td><td>{report?enNumber(report.total):"—"}</td><td>{report?enNumber(report.gpa.toFixed(2)):"—"}</td><td>{report?.letter||"—"}</td><td>{!report?"তথ্য নেই":report.passed?"উত্তীর্ণ":"অনুত্তীর্ণ"}</td></tr>)}
           </tbody></table></div>}
-          {resultsView==="individual"&&<><Field label="শিক্ষার্থী নির্বাচন"><Select value={selectedStudent} onChange={chooseStudent} choices={options(resultRows.map(({student})=>[student.id,student.name+" · রোল "+enNumber(student.roll)]),"শিক্ষার্থী নির্বাচন করুন")}/></Field>
-           {chosen&&individualReport&&<StudentResultCard isAdmin boardPromoted={!!chosen.boardPromoted} exam={exam} result={individualReport} marks={resultMap} metrics={individualMetrics} onPrint={()=>printMarksheet(exam.id)}/>}
+          {resultsView==="individual"&&<><Field label="শিক্ষার্থী নির্বাচন"><Select value={selectedResultsStudent} onChange={setSelectedResultsStudent} choices={options(resultRows.map(({student})=>[student.id,student.name+" · রোল "+enNumber(student.roll)]),"শিক্ষার্থী নির্বাচন করুন")}/></Field>
+           {selectedResultsRow?.report&&<StudentResultCard isAdmin boardPromoted={!!selectedResultsRow.student.boardPromoted} exam={exam} result={selectedResultsRow.report} marks={selectedResultsRow.scores} metrics={selectedResultsMetrics} onPrint={()=>printMarksheet(exam.id)}/>}
           </>}
          </>}
         </section>
