@@ -1078,6 +1078,20 @@ export async function POST(req) {
       if(!result.ok)return fail(result.error,result.status);
       await audit(actor,action,ref.id);return json({ok:true,id:ref.id,days});
     }
+    if(action==="staff.leave.record"){
+      needRole(actor,["principal","assistant_principal"]);
+      const uid=cleanText(body.uid,128),startDate=cleanText(body.startDate,10),endDate=cleanText(body.endDate,10);
+      const days=leaveDayCount(startDate,endDate),year=Number(startDate.slice(0,4)),reason=cleanText(body.reason,500);
+      if(!uid||uid.includes("/")||!days||Number(endDate.slice(0,4))!==year||!Number.isInteger(year)||year<2020||year>2100||!reason)
+        return fail("শিক্ষক, সঠিক তারিখ ও ছুটির কারণ যাচাই করুন");
+      const user=await store.collection("users").doc(uid).get();
+      if(!user.exists||user.data()?.active!==true||user.data()?.deleting||!["teacher","class_teacher"].includes(user.data()?.role))
+        return fail("সক্রিয় শিক্ষক অ্যাকাউন্ট পাওয়া যায়নি",404);
+      const ref=store.collection("staffLeaveRequests").doc(),now=iso();
+      await ref.set({uid,staffName:cleanText(user.data()?.name,120),role:user.data()?.role,year,startDate,endDate,days,
+        type:"casual",reason,status:"approved",createdAt:now,updatedAt:now,reviewedAt:now,reviewedBy:actor.uid,recordedBy:actor.uid});
+      await audit(actor,action,ref.id);return json({ok:true,id:ref.id,days});
+    }
     if(action==="staff.leave.balance.set"){
       needRole(actor,["principal","assistant_principal"]);
       const uid=cleanText(body.uid,128),year=Number(body.year),entitlementDays=Number(body.entitlementDays);
@@ -1104,17 +1118,6 @@ export async function POST(req) {
         if(!snap.exists)return {ok:false,status:404,error:"ছুটির আবেদন পাওয়া যায়নি"};
         const item=snap.data();
         if(item.status!=="pending")return {ok:false,status:409,error:"এই আবেদন ইতিমধ্যে নিষ্পত্তি হয়েছে"};
-        if(status==="approved"&&item.type!=="unpaid"){
-          const balanceRef=store.collection("staffLeaveBalances").doc(item.year+"_"+item.uid);
-          const [balanceSnap,allRequests]=await Promise.all([
-            tx.get(balanceRef),tx.get(store.collection("staffLeaveRequests").where("uid","==",item.uid).limit(700))
-          ]);
-          if(!balanceSnap.exists)return {ok:false,status:409,error:"আগে এই শিক্ষকের বার্ষিক ছুটির বরাদ্দ নির্ধারণ করুন"};
-          const used=allRequests.docs.map(d=>d.data()).filter(row=>row.year===item.year&&row.status==="approved"&&row.type!=="unpaid")
-            .reduce((sum,row)=>sum+Number(row.days||0),0);
-          const quota=Number(balanceSnap.data()?.entitlementDays||0);
-          if(used+Number(item.days||0)>quota)return {ok:false,status:409,error:"এই অনুমোদনে শিক্ষকের বরাদ্দের চেয়ে বেশি ছুটি হয়ে যাবে"};
-        }
         tx.update(ref,{status,reviewedAt:now,reviewedBy:actor.uid,updatedAt:now});
         return {ok:true};
       });
