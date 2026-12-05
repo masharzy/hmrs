@@ -1092,6 +1092,22 @@ export async function POST(req) {
         type:"casual",reason,status:"approved",createdAt:now,updatedAt:now,reviewedAt:now,reviewedBy:actor.uid,recordedBy:actor.uid});
       await audit(actor,action,ref.id);return json({ok:true,id:ref.id,days});
     }
+    if(action==="staff.leave.delete"){
+      needRole(actor,["principal","assistant_principal"]);
+      const id=cleanText(body.id,140);
+      if(!id||id.includes("/"))return fail("ছুটির রেকর্ড নির্বাচন করুন");
+      const ref=store.collection("staffLeaveRequests").doc(id);
+      const result=await store.runTransaction(async tx=>{
+        const snap=await tx.get(ref);
+        if(!snap.exists)return {ok:false,status:404,error:"ছুটির রেকর্ড পাওয়া যায়নি"};
+        const item=snap.data();
+        if(item.status!=="approved")return {ok:false,status:409,error:"শুধু অনুমোদিত ছুটির রেকর্ড মুছে ফেলা যাবে"};
+        tx.delete(ref);
+        return {ok:true};
+      });
+      if(!result.ok)return fail(result.error,result.status);
+      await audit(actor,action,id);return json({ok:true,id});
+    }
     if(action==="staff.leave.balance.set"){
       needRole(actor,["principal","assistant_principal"]);
       const uid=cleanText(body.uid,128),year=Number(body.year),entitlementDays=Number(body.entitlementDays);
