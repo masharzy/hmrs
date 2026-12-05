@@ -171,17 +171,17 @@ export default function CertificateManager({ students = [] }) {
             </div>
           </div>}
           {entryMode === "existing" && <>
-          <label className="field">শিক্ষার্থী খুঁজুন
-            <div className="relative"><Search size={16} className="absolute left-3 top-3 text-slate-400"/><input className="pl-9" value={query} onChange={e => setQuery(e.target.value)} placeholder="নাম, শ্রেণি, রোল বা ফোন"/></div>
-          </label>
-        </div>
-        <label className="field">শিক্ষার্থী নির্বাচন
-          <select value={studentId} onChange={e => setStudentId(e.target.value)}>
-            <option value="">শিক্ষার্থী নির্বাচন করুন</option>
-            {filtered.map(s => <option key={s.id} value={s.id}>{s.name} — শ্রেণি {toBanglaDigits(s.grade)}, রোল {toBanglaDigits(s.roll)}</option>)}
-          </select>
-        </label>
+            <label className="field">শিক্ষার্থী খুঁজুন
+              <div className="relative"><Search size={16} className="absolute left-3 top-3 text-slate-400"/><input className="pl-9" value={query} onChange={e => setQuery(e.target.value)} placeholder="নাম, শ্রেণি, রোল বা ফোন"/></div>
+            </label>
+            <label className="field">শিক্ষার্থী নির্বাচন
+              <select value={studentId} onChange={e => setStudentId(e.target.value)}>
+                <option value="">শিক্ষার্থী নির্বাচন করুন</option>
+                {filtered.map(s => <option key={s.id} value={s.id}>{s.name} — শ্রেণি {toBanglaDigits(s.grade)}, রোল {toBanglaDigits(s.roll)}</option>)}
+              </select>
+            </label>
           </>}
+        </div>
         {student && <div className="rounded-xl border p-3 bg-slate-50 text-sm grid grid-cols-2 gap-2">
           <p><b>নাম:</b> {student.name}</p><p><b>শ্রেণি:</b> {grade} {group}</p>
           <p><b>রোল:</b> {roll}</p><p><b>পিতার নাম:</b> {student.fatherName || "—"}</p>
