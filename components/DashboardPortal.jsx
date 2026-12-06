@@ -366,6 +366,17 @@ export default function DashboardPortal() {
  },[chosen,resultMap]);
  const resultRows=useMemo(()=>students.filter(s=>!!exam&&examAppliesToStudent(exam,s)&&!!resultsGrade&&Number(s.grade)===Number(resultsGrade)&&(Number(resultsGrade)<9||!!resultsGroup&&s.group===resultsGroup)).map(student=>{const scores=Object.fromEntries((data.marks||[]).filter(m=>m.studentId===student.id).map(m=>[m.subjectId,m.scores]));let report=null;try{report=evaluateTranscript(student,scores)}catch{}return {student,report,scores}}).sort((a,b)=>Number(a.student.roll)-Number(b.student.roll)),[students,exam,resultsGrade,resultsGroup,data.marks]);
  const resultStats=useMemo(()=>({total:resultRows.length,passed:resultRows.filter(x=>x.report?.passed).length,failed:resultRows.filter(x=>x.report&&!x.report.passed).length,complete:resultRows.filter(x=>x.report?.complete).length}),[resultRows]);
+ const rankedResults=useMemo(()=>{
+  const sorted=[...resultRows].sort((a,b)=>(b.report?.gpa??-1)-(a.report?.gpa??-1)||(b.report?.total??-1)-(a.report?.total??-1)||Number(a.student.roll)-Number(b.student.roll));
+  let previous="",rank=0;
+  return sorted.map((item,index)=>{
+   const key=(item.report?.gpa??-1)+"|"+(item.report?.total??-1);
+   if(key!==previous){rank=index+1;previous=key;}
+   const failed=(item.report?.rows||[]).filter(row=>row.status==="complete"&&!row.passed).length;
+   return {...item,meritPosition:item.report?.complete?rank:"—",failCode:"F"+failed,failedSubjects:failed};
+  });
+ },[resultRows]);
+
  const selectedResultsRow=resultRows.find(x=>x.student.id===selectedResultsStudent);
  const selectedResultsMetrics=useMemo(()=>{if(!selectedResultsRow||actor?.role!=="principal")return null;try{return buildClassResultMetrics(selectedResultsRow.student,students,data.marks||[])}catch{return null}},[selectedResultsRow,students,data.marks,actor?.role]);
  const individualMetrics=useMemo(()=>{
@@ -452,6 +463,28 @@ export default function DashboardPortal() {
   const clear=()=>{document.body.classList.remove("hmrs-print-mark");sheet.classList.remove("hmrs-print-target")};
   window.addEventListener("afterprint",clear,{once:true});
   window.print();
+ }
+ function downloadConsolidatedExcel(){
+  if(!rankedResults.length){setError("ডাউনলোড করার মতো ফলাফল নেই।");return}
+  const subjectRows=rankedResults[0]?.report?.rows||[];
+  const columns=[{label:"মেধাস্থান",value:x=>x.meritPosition},{label:"রোল",value:x=>x.student.roll},{label:"শিক্ষার্থীর নাম",value:x=>x.student.name}];
+  subjectRows.forEach(subject=>{
+   columns.push({label:subject.name+" - নম্বর",value:x=>x.report?.rows?.find(r=>r.subjectId===subject.subjectId)?.received??""});
+   columns.push({label:subject.name+" - গ্রেড",value:x=>x.report?.rows?.find(r=>r.subjectId===subject.subjectId)?.letter??""});
+  });
+  columns.push({label:"মোট নম্বর",value:x=>x.report?.total??""},{label:"GPA",value:x=>x.report?.gpa??""},{label:"সামগ্রিক গ্রেড",value:x=>x.report?.letter??""},{label:"F বিষয় সংখ্যা",value:x=>x.failCode},{label:"ফলাফলের অবস্থা",value:x=>!x.report?"তথ্য নেই":x.report.complete?(x.report.passed?"উত্তীর্ণ":"অনুত্তীর্ণ"):"অসম্পূর্ণ"});
+  const esc=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+  const cell=value=>{const numeric=typeof value==="number"&&Number.isFinite(value);return "<Cell><Data ss:Type=\""+(numeric?"Number":"String")+"\">"+esc(value)+"</Data></Cell>"};
+  const xml='<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?>'+
+   '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="সমন্বিত রেজাল্ট"><Table>'+
+   '<Row>'+cell("পরীক্ষা: "+(exam?.name||""))+cell("শ্রেণি: "+resultsGrade)+cell("বিভাগ: "+(resultsGroup||"সকল"))+'</Row>'+
+   '<Row>'+columns.map(c=>cell(c.label)).join("")+'</Row>'+
+   rankedResults.map(item=>'<Row>'+columns.map(c=>cell(c.value(item))).join("")+'</Row>').join("")+
+   '</Table></Worksheet></Workbook>';
+  const blob=new Blob(["\\uFEFF",xml],{type:"application/vnd.ms-excel;charset=utf-8"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="HMRS-Consolidated-Result-"+resultsGrade+".xls";
+  document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
  }
  if(busy)return <div className="hmrs-auth-loading" aria-busy="true" aria-label="Checking Account"><div className="hmrs-auth-icon"><School size={24}/></div><div className="hmrs-auth-lines"><span/><span/></div><div className="hmrs-auth-layout"><span/><span/><span/><span/></div></div>;
  if(!actor)return <main className="container py-16"><div className="panel p-8"><h1 className="section-title">Dashboard Unavailable</h1><p className="alert error">{error||"Account not found"}</p><Link className="btn primary mt-4" href="/login/student">Sign In Again</Link></div></main>;
@@ -648,8 +681,8 @@ export default function DashboardPortal() {
           {resultsView==="summary"&&<div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4">
            {[["মোট শিক্ষার্থী",resultStats.total],["উত্তীর্ণ",resultStats.passed],["অনুত্তীর্ণ",resultStats.failed],["সম্পূর্ণ নম্বর",resultStats.complete]].map(([label,value])=><div className="stat panel" key={label}><span>{label}</span><strong>{enNumber(value)}</strong></div>)}
           </div>}
-          {resultsView==="consolidated"&&<div className="table-wrap mt-4"><table><thead><tr><th>রোল</th><th>শিক্ষার্থীর নাম</th><th>মোট নম্বর</th><th>GPA</th><th>গ্রেড</th><th>অবস্থা</th></tr></thead><tbody>
-           {resultRows.map(({student,report})=><tr key={student.id}><td>{enNumber(student.roll)}</td><td>{student.name}</td><td>{report?enNumber(report.total):"—"}</td><td>{report?enNumber(report.gpa.toFixed(2)):"—"}</td><td>{report?.letter||"—"}</td><td>{!report?"তথ্য নেই":report.passed?"উত্তীর্ণ":"অনুত্তীর্ণ"}</td></tr>)}
+          {resultsView==="consolidated"&&<div className="inline-actions mt-3"><button type="button" className="btn primary" onClick={downloadConsolidatedExcel}>Excel Sheet ডাউনলোড</button></div><div className="table-wrap mt-4"><table><thead><tr><th>মেধাস্থান</th><th>রোল</th><th>শিক্ষার্থীর নাম</th>{(rankedResults[0]?.report?.rows||[]).map(row=><React.Fragment key={row.subjectId}><th>{row.name} নম্বর</th><th>{row.name} গ্রেড</th></React.Fragment>)}<th>মোট নম্বর</th><th>GPA</th><th>গ্রেড</th><th>F বিষয়</th></tr></thead><tbody>
+           {rankedResults.map(({student,report,meritPosition,failCode})=><tr key={student.id}><td>{meritPosition}</td><td>{enNumber(student.roll)}</td><td>{student.name}</td>{(report?.rows||[]).map(row=><React.Fragment key={row.subjectId}><td>{row.status==="complete"?enNumber(row.received):"—"}</td><td>{row.status==="complete"?row.letter:"—"}</td></React.Fragment>)}<td>{report?enNumber(report.total):"—"}</td><td>{report?enNumber(report.gpa.toFixed(2)):"—"}</td><td>{report?.letter||"—"}</td><td>{failCode}</td></tr>)}
           </tbody></table></div>}
           {resultsView==="individual"&&<><Field label="শিক্ষার্থী নির্বাচন"><Select value={selectedResultsStudent} onChange={setSelectedResultsStudent} choices={options(resultRows.map(({student})=>[student.id,student.name+" · রোল "+enNumber(student.roll)]),"শিক্ষার্থী নির্বাচন করুন")}/></Field>
            {selectedResultsRow?.report&&<StudentResultCard isAdmin boardPromoted={!!selectedResultsRow.student.boardPromoted} exam={exam} result={selectedResultsRow.report} marks={selectedResultsRow.scores} metrics={selectedResultsMetrics} onPrint={()=>printMarksheet(exam.id)}/>}
