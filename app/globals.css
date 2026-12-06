@@ -480,19 +480,38 @@ tr:last-child td{border-bottom:none}
  @page{size:A4 portrait;margin:10mm}
 }
 
-/* Results printing: keep the consolidated table or batch A4 marksheets isolated. */
+/* Results printing: consolidated sheet fills the full A4 landscape printable width. */
 .hmrs-print-all-container{display:none}
 @media print{
  @page{size:A4 portrait;margin:10mm}
+ @page hmrs-consolidated-landscape{size:A4 landscape;margin:6mm}
+ body.hmrs-print-consolidated-results{page:hmrs-consolidated-landscape!important}
  body.hmrs-print-consolidated-results *{visibility:hidden!important}
  body.hmrs-print-consolidated-results .hmrs-results-print-target,
  body.hmrs-print-consolidated-results .hmrs-results-print-target *{visibility:visible!important}
- body.hmrs-print-consolidated-results .hmrs-results-print-target{page:hmrs-consolidated-landscape;position:absolute!important;left:0!important;top:0!important;width:100%!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important}
- body.hmrs-print-consolidated-results .hmrs-results-print-target .inline-actions{display:none!important}
- body.hmrs-print-consolidated-results .hmrs-results-print-target .table-wrap{overflow:visible!important}
- body.hmrs-print-consolidated-results .hmrs-results-print-target table{width:100%!important;min-width:0!important;border-collapse:collapse!important;font-size:7pt!important}
+ body.hmrs-print-consolidated-results .hmrs-results-print-target{
+  page:hmrs-consolidated-landscape!important;display:block!important;position:absolute!important;
+  left:0!important;top:0!important;width:100%!important;max-width:none!important;
+  margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+  box-shadow:none!important;overflow:visible!important;transform:none!important
+ }
+ body.hmrs-print-consolidated-results .hmrs-results-print-target .inline-actions,
+ body.hmrs-print-consolidated-results .hmrs-results-print-target>.section-title,
+ body.hmrs-print-consolidated-results .hmrs-results-print-target>.field,
+ body.hmrs-print-consolidated-results .hmrs-results-print-target>.form-grid{display:none!important}
+ body.hmrs-print-consolidated-results .hmrs-results-print-target .table-wrap{
+  display:block!important;width:100%!important;max-width:none!important;overflow:visible!important
+ }
+ body.hmrs-print-consolidated-results .hmrs-results-print-target table{
+  display:table!important;width:100%!important;min-width:0!important;max-width:none!important;
+  table-layout:fixed!important;border-collapse:collapse!important;font-size:6.5pt!important
+ }
  body.hmrs-print-consolidated-results .hmrs-results-print-target th,
- body.hmrs-print-consolidated-results .hmrs-results-print-target td{padding:3px!important;border:1px solid #777!important;color:#111!important}
+ body.hmrs-print-consolidated-results .hmrs-results-print-target td{
+  padding:2px 2.5px!important;border:1px solid #777!important;color:#111!important;
+  white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;
+  line-height:1.2!important
+ }
  body.hmrs-print-all-marksheets *{visibility:hidden!important}
  body.hmrs-print-all-marksheets .hmrs-print-all-container,
  body.hmrs-print-all-marksheets .hmrs-print-all-container *{visibility:visible!important}
@@ -500,9 +519,4 @@ tr:last-child td{border-bottom:none}
  body.hmrs-print-all-marksheets .hmrs-print-a4-page{display:block!important;position:relative!important;width:100%!important;min-height:277mm!important;max-height:277mm!important;overflow:hidden!important;break-after:page!important;page-break-after:always!important;padding:0!important;margin:0!important}
  body.hmrs-print-all-marksheets .hmrs-print-a4-page:last-child{break-after:auto!important;page-break-after:auto!important}
  body.hmrs-print-all-marksheets .hmrs-print-a4-page .hmrs-student-result-card{width:100%!important;margin:0!important;border:0!important;box-shadow:none!important;padding:0!important}
-}
-
-/* Consolidated results use a wide A4 landscape sheet; individual marksheets remain portrait. */
-@media print{
- @page hmrs-consolidated-landscape{size:A4 landscape;margin:8mm}
 }
