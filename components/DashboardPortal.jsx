@@ -165,6 +165,7 @@ export default function DashboardPortal() {
  const [selectedPublishedExam,setSelectedPublishedExam]=useState("");
  const [individualGrade,setIndividualGrade]=useState(""),[individualGroup,setIndividualGroup]=useState("");
  const [resultsView,setResultsView]=useState("summary"),[resultsGrade,setResultsGrade]=useState(""),[resultsGroup,setResultsGroup]=useState(""),[selectedResultsStudent,setSelectedResultsStudent]=useState("");
+ const [printingAllMarksheets,setPrintingAllMarksheets]=useState(false);
  const [ledgerForm,setLedgerForm]=useState({type:"income",amount:"",grade:"6",description:""});
  const [photo,setPhoto]=useState(""),[photo2,setPhoto2]=useState(""),[subtitle,setSubtitle]=useState(""),[uploadFile,setUploadFile]=useState(null),[uploadFile2,setUploadFile2]=useState(null);
  const [staffGeofenceForm,setStaffGeofenceForm]=useState({latitude:"",longitude:"",radiusMeters:"150"});
@@ -464,6 +465,8 @@ export default function DashboardPortal() {
   window.addEventListener("afterprint",clear,{once:true});
   window.print();
  }
+ function printConsolidatedResults(){document.body.classList.add("hmrs-print-consolidated-results");const clear=()=>document.body.classList.remove("hmrs-print-consolidated-results");window.addEventListener("afterprint",clear,{once:true});window.print();}
+ useEffect(()=>{if(!printingAllMarksheets)return;document.body.classList.add("hmrs-print-all-marksheets");const clear=()=>{document.body.classList.remove("hmrs-print-all-marksheets");setPrintingAllMarksheets(false)};window.addEventListener("afterprint",clear,{once:true});const timer=window.setTimeout(()=>window.print(),400);return()=>window.clearTimeout(timer)},[printingAllMarksheets]);
  function downloadConsolidatedExcel(){
   if(!rankedResults.length){setError("ডাউনলোড করার মতো ফলাফল নেই।");return}
   const subjectRows=rankedResults[0]?.report?.rows||[];
@@ -665,7 +668,7 @@ export default function DashboardPortal() {
           const result=await mutate("exam.delete",{examId:item.id,confirmed:true});
           if(result&&examId===item.id)await changeExam("");
          }}/>
-        <section className="panel mt-4">
+        <section className="panel mt-4 hmrs-results-print-target">
          <h2 className="section-title">পরীক্ষার ফলাফল</h2>
          <Field label="পরীক্ষা নির্বাচন"><Select value={examId} onChange={changeExam} choices={options(exams.map(e=>[e.id,e.name+" · "+(examScopeGrade(e)?enGrade(examScopeGrade(e)):"সকল শ্রেণি")]),"পরীক্ষা নির্বাচন করুন")}/></Field>
          <div className="form-grid mt-3">
@@ -681,16 +684,17 @@ export default function DashboardPortal() {
           {resultsView==="summary"&&<div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4">
            {[["মোট শিক্ষার্থী",resultStats.total],["উত্তীর্ণ",resultStats.passed],["অনুত্তীর্ণ",resultStats.failed],["সম্পূর্ণ নম্বর",resultStats.complete]].map(([label,value])=><div className="stat panel" key={label}><span>{label}</span><strong>{enNumber(value)}</strong></div>)}
           </div>}
-          {resultsView==="consolidated"&&<div className="inline-actions mt-3"><button type="button" className="btn primary" onClick={downloadConsolidatedExcel}>Excel Sheet ডাউনলোড</button></div><div className="table-wrap mt-4"><table><thead><tr><th>মেধাস্থান</th><th>রোল</th><th>শিক্ষার্থীর নাম</th>{(rankedResults[0]?.report?.rows||[]).map(row=><React.Fragment key={row.subjectId}><th>{row.name} নম্বর</th><th>{row.name} গ্রেড</th></React.Fragment>)}<th>মোট নম্বর</th><th>GPA</th><th>গ্রেড</th><th>F বিষয় / Grade Point</th></tr></thead><tbody>
+          {resultsView==="consolidated"&&<><div className="inline-actions mt-3"><button type="button" className="btn primary" onClick={downloadConsolidatedExcel}>Excel Sheet ডাউনলোড</button><button type="button" className="btn" onClick={printConsolidatedResults}><Printer size={14}/> সমন্বিত রেজাল্ট প্রিন্ট</button></div><div className="table-wrap mt-4"><table><thead><tr><th>মেধাস্থান</th><th>রোল</th><th>শিক্ষার্থীর নাম</th>{(rankedResults[0]?.report?.rows||[]).map(row=><React.Fragment key={row.subjectId}><th>{row.name} নম্বর</th><th>{row.name} গ্রেড</th></React.Fragment>)}<th>মোট নম্বর</th><th>GPA</th><th>গ্রেড</th><th>F বিষয় / Grade Point</th></tr></thead><tbody>
            {rankedResults.map(({student,report,meritPosition,failCode})=><tr key={student.id}><td>{meritPosition}</td><td>{enNumber(student.roll)}</td><td>{student.name}</td>{(report?.rows||[]).map(row=><React.Fragment key={row.subjectId}><td>{row.status==="complete"?enNumber(row.received):"—"}</td><td>{row.status==="complete"?row.letter:"—"}</td></React.Fragment>)}<td>{report?enNumber(report.total):"—"}</td><td>{report?enNumber(report.gpa.toFixed(2)):"—"}</td><td>{report?.letter||"—"}</td><td>{failCode}</td></tr>)}
           </tbody></table></div>}
-          {resultsView==="individual"&&<><Field label="শিক্ষার্থী নির্বাচন"><Select value={selectedResultsStudent} onChange={setSelectedResultsStudent} choices={options(resultRows.map(({student})=>[student.id,student.name+" · রোল "+enNumber(student.roll)]),"শিক্ষার্থী নির্বাচন করুন")}/></Field>
+          {resultsView==="individual"&&<><div className="inline-actions mb-3"><button type="button" className="btn primary" disabled={!rankedResults.length||rankedResults.some(x=>!x.report)} onClick={()=>setPrintingAllMarksheets(true)}><Printer size={14}/> এই শ্রেণি/বিভাগের সবার মার্কশিট A4-এ প্রিন্ট</button></div><Field label="শিক্ষার্থী নির্বাচন"><Select value={selectedResultsStudent} onChange={setSelectedResultsStudent} choices={options(resultRows.map(({student})=>[student.id,student.name+" · রোল "+enNumber(student.roll)]),"শিক্ষার্থী নির্বাচন করুন")}/></Field>
            {selectedResultsRow?.report&&<StudentResultCard isAdmin boardPromoted={!!selectedResultsRow.student.boardPromoted} exam={exam} result={selectedResultsRow.report} marks={selectedResultsRow.scores} metrics={selectedResultsMetrics} onPrint={()=>printMarksheet(exam.id)}/>}
           </>}
          </>}
         </section>
        </>}
-       {tab==="marks"&&<>
+       {printingAllMarksheets&&<div className="hmrs-print-all-container">{rankedResults.map(item=><div className="hmrs-print-a4-page" key={item.student.id}><StudentResultCard isAdmin boardPromoted={!!item.student.boardPromoted} exam={exam} result={item.report} marks={item.scores} metrics={null} onPrint={()=>{}}/></div>)}</div>}
+        {tab==="marks"&&<>
         <div className="hmrs-marks-toolbar"><div className="hmrs-marks-mode" role="group" aria-label="Marks entry mode">
          <button className={"btn "+(markMode==="grid"?"primary":"")} type="button" onClick={()=>setMarkMode("grid")}>Class Marks (Excel)</button>
          <button className={"btn "+(markMode==="individual"?"primary":"")} type="button" onClick={()=>setMarkMode("individual")}>Individual Result</button>
