@@ -71,7 +71,12 @@ export async function POST(req){
    const d=ds.data()||{},a=as?.data()||{},person=us?.data(),stored=cs?.data();
    if(Number(d.lockedUntil)>now)return {kind:"device-locked",until:Number(d.lockedUntil)};
    if(a.locked===true)return {kind:"account-locked"};
-   const pinMatches=stored?.phone===phone&&verifyPin(pin,stored);
+   // The phone-to-UID index above has already selected this exact account
+   // (and shared student phones are disambiguated by the student's identity).
+   // Do not compare a second, separately stored phone string here: legacy
+   // credentials may contain a different but equivalent phone format, or a
+   // stale value after an account phone update. The PIN hash is UID-scoped.
+   const pinMatches=verifyPin(pin,stored);
    // Secondary PIN belongs to this student's own credential, never one global slot.
    // Main PIN remains valid and each student's second PIN can be independently removed.
    const secondaryMatches=role==="student"&&!!stored?.secondary&&verifyPin(pin,stored.secondary);
