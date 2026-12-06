@@ -373,7 +373,7 @@ export default function DashboardPortal() {
    const key=(item.report?.gpa??-1)+"|"+(item.report?.total??-1);
    if(key!==previous){rank=index+1;previous=key;}
    const failed=(item.report?.rows||[]).filter(row=>row.status==="complete"&&!row.passed).length;
-   return {...item,meritPosition:item.report?.complete?rank:"—",failCode:"F"+failed,failedSubjects:failed};
+   return {...item,meritPosition:item.report?.complete?rank:"—",failCode:failed>0?"F"+failed:"Grade Point",failedSubjects:failed};
   });
  },[resultRows]);
 
@@ -472,7 +472,7 @@ export default function DashboardPortal() {
    columns.push({label:subject.name+" - নম্বর",value:x=>x.report?.rows?.find(r=>r.subjectId===subject.subjectId)?.received??""});
    columns.push({label:subject.name+" - গ্রেড",value:x=>x.report?.rows?.find(r=>r.subjectId===subject.subjectId)?.letter??""});
   });
-  columns.push({label:"মোট নম্বর",value:x=>x.report?.total??""},{label:"GPA",value:x=>x.report?.gpa??""},{label:"সামগ্রিক গ্রেড",value:x=>x.report?.letter??""},{label:"F বিষয় সংখ্যা",value:x=>x.failCode},{label:"ফলাফলের অবস্থা",value:x=>!x.report?"তথ্য নেই":x.report.complete?(x.report.passed?"উত্তীর্ণ":"অনুত্তীর্ণ"):"অসম্পূর্ণ"});
+  columns.push({label:"মোট নম্বর",value:x=>x.report?.total??""},{label:"GPA",value:x=>x.report?.gpa??""},{label:"সামগ্রিক গ্রেড",value:x=>x.report?.letter??""},{label:"F বিষয় / Grade Point",value:x=>x.failCode},{label:"ফলাফলের অবস্থা",value:x=>!x.report?"তথ্য নেই":x.report.complete?(x.report.passed?"উত্তীর্ণ":"অনুত্তীর্ণ"):"অসম্পূর্ণ"});
   const esc=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
   const cell=value=>{const numeric=typeof value==="number"&&Number.isFinite(value);return "<Cell><Data ss:Type=\""+(numeric?"Number":"String")+"\">"+esc(value)+"</Data></Cell>"};
   const xml='<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?>'+
@@ -681,7 +681,7 @@ export default function DashboardPortal() {
           {resultsView==="summary"&&<div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4">
            {[["মোট শিক্ষার্থী",resultStats.total],["উত্তীর্ণ",resultStats.passed],["অনুত্তীর্ণ",resultStats.failed],["সম্পূর্ণ নম্বর",resultStats.complete]].map(([label,value])=><div className="stat panel" key={label}><span>{label}</span><strong>{enNumber(value)}</strong></div>)}
           </div>}
-          {resultsView==="consolidated"&&<div className="inline-actions mt-3"><button type="button" className="btn primary" onClick={downloadConsolidatedExcel}>Excel Sheet ডাউনলোড</button></div><div className="table-wrap mt-4"><table><thead><tr><th>মেধাস্থান</th><th>রোল</th><th>শিক্ষার্থীর নাম</th>{(rankedResults[0]?.report?.rows||[]).map(row=><React.Fragment key={row.subjectId}><th>{row.name} নম্বর</th><th>{row.name} গ্রেড</th></React.Fragment>)}<th>মোট নম্বর</th><th>GPA</th><th>গ্রেড</th><th>F বিষয়</th></tr></thead><tbody>
+          {resultsView==="consolidated"&&<div className="inline-actions mt-3"><button type="button" className="btn primary" onClick={downloadConsolidatedExcel}>Excel Sheet ডাউনলোড</button></div><div className="table-wrap mt-4"><table><thead><tr><th>মেধাস্থান</th><th>রোল</th><th>শিক্ষার্থীর নাম</th>{(rankedResults[0]?.report?.rows||[]).map(row=><React.Fragment key={row.subjectId}><th>{row.name} নম্বর</th><th>{row.name} গ্রেড</th></React.Fragment>)}<th>মোট নম্বর</th><th>GPA</th><th>গ্রেড</th><th>F বিষয় / Grade Point</th></tr></thead><tbody>
            {rankedResults.map(({student,report,meritPosition,failCode})=><tr key={student.id}><td>{meritPosition}</td><td>{enNumber(student.roll)}</td><td>{student.name}</td>{(report?.rows||[]).map(row=><React.Fragment key={row.subjectId}><td>{row.status==="complete"?enNumber(row.received):"—"}</td><td>{row.status==="complete"?row.letter:"—"}</td></React.Fragment>)}<td>{report?enNumber(report.total):"—"}</td><td>{report?enNumber(report.gpa.toFixed(2)):"—"}</td><td>{report?.letter||"—"}</td><td>{failCode}</td></tr>)}
           </tbody></table></div>}
           {resultsView==="individual"&&<><Field label="শিক্ষার্থী নির্বাচন"><Select value={selectedResultsStudent} onChange={setSelectedResultsStudent} choices={options(resultRows.map(({student})=>[student.id,student.name+" · রোল "+enNumber(student.roll)]),"শিক্ষার্থী নির্বাচন করুন")}/></Field>
