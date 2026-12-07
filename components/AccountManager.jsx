@@ -41,7 +41,7 @@ export default function AccountManager({actor,request,mutate,working,error}){
  const [modal,setModal]=useState(null),[values,setValues]=useState(empty),[localError,setLocalError]=useState("");
  const [photoBusy,setPhotoBusy]=useState(false);
  const [resetPin,setResetPin]=useState("");
- const [resetBusy,setResetBusy]=useState(false);\n const [assignmentGrade,setAssignmentGrade]=useState("6");
+ const [resetBusy,setResetBusy]=useState(false);\n const [assignmentGrade,setAssignmentGrade]=useState("6");\n const [assignmentGrade,setAssignmentGrade]=useState("6");
  useEffect(()=>{const timer=setTimeout(()=>{setDebounced(search.trim());setPage(1)},280);return()=>clearTimeout(timer)},[search]);
  useEffect(()=>{
   let active=true;setLoading(true);
@@ -61,7 +61,7 @@ export default function AccountManager({actor,request,mutate,working,error}){
   setValues({name:user.name||"",phone:user.phone||"",pin:"",roles,
    teachingClasses:roles.includes("teacher")?(user.teachingClasses||user.assignedClasses||[]).map(String):[],
    classTeacherClasses:roles.includes("class_teacher")?(user.classTeacherClasses||user.assignedClasses||[]).map(String):[],
-   teachingSubjects:(user.teachingSubjects||[]).map(String),subjectAssignments:user.subjectAssignments||{},photoUrl:user.photoUrl||"",active:user.active!==false});
+   teachingSubjects:(user.teachingSubjects||[]).map(String),subjectAssignments:user.subjectAssignments||Object.fromEntries((roles.includes("teacher")?(user.teachingClasses||user.assignedClasses||[]):[]).map(g=>[String(g),user.teachingSubjects||[]])),photoUrl:user.photoUrl||"",active:user.active!==false});
  }
  function close(){if(working||photoBusy||resetBusy)return;setModal(null);setLocalError("");setResetPin("")}
  async function resetStaffPin(e){
@@ -185,9 +185,21 @@ export default function AccountManager({actor,request,mutate,working,error}){
         description="Choose responsible classes" options={EN_CLASSES}
         values={values.classTeacherClasses} onChange={v=>changed("classTeacherClasses",v)}/>}
      </div>
-     {!values.roles.some(r=>["assistant_principal","staff_manager"].includes(r))&&<Choices kind="subjects" label="Teaching Subjects" description="Only selected subjects appear for marks entry"
-      searchable options={EN_SUBJECTS} values={values.teachingSubjects}
-      onChange={v=>changed("teachingSubjects",v)}/>}
+     {!values.roles.some(r=>["assistant_principal","staff_manager"].includes(r))&&values.roles.includes("teacher")&&<section className="hmrs-teacher-picker hmrs-teacher-picker-subjects">
+      <div className="hmrs-teacher-picker-heading"><div><h3>শ্রেণি অনুযায়ী বিষয় বরাদ্দ</h3><p>প্রথমে শ্রেণি নির্বাচন করুন, এরপর ওই শ্রেণির বিষয়গুলো দেখাবে</p></div></div>
+      <label className="field">প্রথমে শ্রেণি নির্বাচন করুন
+       <select value={assignmentGrade} onChange={e=>setAssignmentGrade(e.target.value)}>
+        {CLASS_OPTIONS.filter(o=>values.teachingClasses.includes(o.value)).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}
+       </select>
+      </label>
+      {values.teachingClasses.includes(assignmentGrade)?<Choices kind="subjects" label={CLASS_OPTIONS.find(o=>o.value===assignmentGrade)?.label+" শ্রেণির বিষয়"} description="এই শ্রেণির জন্য প্রযোজ্য বিষয় নির্বাচন করুন"
+       searchable options={subjectsForClass(assignmentGrade).map(s=>({id:s.id,name:enSubject(s.id,s.name)}))}
+       values={values.subjectAssignments?.[assignmentGrade]||[]}
+       onChange={v=>{const next={...(values.subjectAssignments||{}),[assignmentGrade]:v};changed("subjectAssignments",next);changed("teachingSubjects",[...new Set(Object.values(next).flat())])}}/>
+       :<p className="muted">আগে Teaching Classes থেকে এই শ্রেণিটি নির্বাচন করুন।</p>}
+     </section>}
+     {!values.roles.some(r=>["assistant_principal","staff_manager"].includes(r))&&values.roles.includes("class_teacher")&&!values.roles.includes("teacher")&&<Choices kind="subjects" label="Teaching Subjects" description="Only selected subjects appear for marks entry"
+      searchable options={EN_SUBJECTS} values={values.teachingSubjects} onChange={v=>changed("teachingSubjects",v)}/>}
      {modal.kind==="edit"&&<button type="button" role="switch" aria-checked={values.active}
       className={"hmrs-teacher-account-switch "+(values.active?"is-on":"")} onClick={()=>changed("active",!values.active)}>
       <span className="hmrs-teacher-switch-knob"/><span>Account {values.active?"Active":"Inactive"}</span>
