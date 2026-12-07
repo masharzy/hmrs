@@ -35,7 +35,7 @@ export const runtime = "nodejs";
 
 const iso = () => new Date().toISOString();
 const dhakaDate = () => new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Dhaka",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-const allowedStaff = ["teacher", "class_teacher", "principal", "assistant_principal"];
+const allowedStaff = ["teacher", "class_teacher", "principal", "assistant_principal", "staff_manager"];
 const asDocs = snap => snap.docs.map(d => { const { section, editTokenHash, studentPinCredential, ...data } = d.data(); return { id: d.id, ...data, ...(studentPinCredential ? { pinConfigured: !!studentPinCredential.hash } : {}) }; });
 const visible = (actor, item) => canAccessClass(actor, item.grade);
 const audit = (actor, action, target) => db().collection("audit").add({ actorUid: actor.uid, action, target: String(target || ""), at: iso() });
@@ -46,7 +46,7 @@ async function studentForMarks(actor,id){
   if(!snap.exists||snap.data()?.deleting)throw Object.assign(Error("শিক্ষার্থী পাওয়া যায়নি"),{status:404});
   const {section,...value}=snap.data();
   const student={id:snap.id,...value};
-  if(actor.role!=="principal"&&!studentVisibleForTeaching(actor,student))
+  if(!["principal","staff_manager"].includes(actor.role)&&!studentVisibleForTeaching(actor,student))
     throw Object.assign(Error("এই শ্রেণিতে পাঠদান করার অনুমতি নেই"),{status:403});
   return student;
 }
@@ -118,7 +118,7 @@ export async function GET(req) {
       return json({ items: asDocs(snap) });
     }
     if(resource==="result.publication"){
-      needRole(actor,["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       const examId=cleanText(u.searchParams.get("examId"),150);
       const studentId=cleanText(u.searchParams.get("studentId"),150);
       if(!examId||!studentId||examId.includes("/")||studentId.includes("/"))return fail("Select exam and student",400);
@@ -130,7 +130,7 @@ export async function GET(req) {
       return json({published:resultIsPublished(ex.data(),publication.exists?publication.data():null)});
     }
     if(resource==="result.summary"){
-      needRole(actor,["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       const examId=cleanText(u.searchParams.get("examId"),150);
       if(!examId||examId.includes("/"))return fail("পরীক্ষা নির্বাচন করুন");
       const gradeParam=cleanText(u.searchParams.get("grade")||"all",10);
@@ -149,7 +149,7 @@ export async function GET(req) {
       return json({summary});
     }
     if(resource==="result.audit"){
-      needRole(actor,["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       const examId=cleanText(u.searchParams.get("examId"),150);
       if(!examId||examId.includes("/"))return fail("পরীক্ষা নির্বাচন করুন");
       const [ex,studentsSnap,marksSnap]=await Promise.all([
@@ -161,12 +161,12 @@ export async function GET(req) {
       return json({examId,audit:auditExamScores(examStudents(ex.data(),asDocs(studentsSnap)),asDocs(marksSnap))});
     }
     if(resource==="guardian.requests"){
-      needRole(actor,["principal","assistant_principal"]);
+      needRole(actor,["principal","assistant_principal","staff_manager"]);
       const snap=await store.collection("guardianRequests").where("status","==","pending").limit(250).get();
       return json({items:snap.docs.map(d=>{const {pinCredential,guardianPhone,...safe}=d.data();return {id:d.id,...safe,guardianPhoneMasked:guardianPhone?guardianPhone.slice(0,3)+"****"+guardianPhone.slice(-4):""}})});
     }
     if (resource === "staff.accounts") {
-      needRole(actor,["principal","assistant_principal"]);
+      needRole(actor,["principal","assistant_principal","staff_manager"]);
       const pageRaw=Number(toAsciiDigits(u.searchParams.get("page")||"1"));
       const page=Number.isSafeInteger(pageRaw)?Math.min(100,Math.max(1,pageRaw)):1;
       const q=cleanText(u.searchParams.get("q"),80).toLowerCase();
@@ -179,7 +179,7 @@ export async function GET(req) {
       return json({items:users.slice((page-1)*size,page*size),total:users.length,page,size});
     }
     if (resource === "users") {
-      needRole(actor,["principal","assistant_principal"]);
+      needRole(actor,["principal","assistant_principal","staff_manager"]);
       const snap=await store.collection("users").where("role","in",["teacher","class_teacher"]).limit(1000).get();
       return json({items:asDocs(snap)});
     }
@@ -242,7 +242,7 @@ export async function GET(req) {
       return json({items:permitted,gpaByStudent,publishedIds});
     }
     if (resource === "ledger") {
-      needRole(actor, ["principal", "assistant_principal", "class_teacher"]);
+      needRole(actor,["principal", "assistant_principal", "class_teacher","staff_manager"]);
       const snap = await store.collection("ledger").orderBy("createdAt", "desc").limit(600).get();
       return json({ items: asDocs(snap).filter(l => actor.role === "principal" || visible(actor, l)) });
     }
@@ -325,7 +325,7 @@ export async function POST(req) {
     const action = cleanText(body.action, 60);
     const store = db();
     if(action==="whatsapp.principal.send"){
-      needRole(actor,["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       const studentId=cleanText(body.studentId,100);
       const message=String(body.message||"").replace(/\u0000/g,"").trim();
       const requestId=cleanText(body.requestId,80);
@@ -431,12 +431,12 @@ export async function POST(req) {
       await audit(actor, action, id); return json({ok:true});
     }
     if (action === "student.update") {
-      needRole(actor, ["principal","teacher","class_teacher"]);
+      needRole(actor,["principal","teacher","class_teacher","staff_manager"]);
       const id = cleanText(body.studentId, 120);
       const old = await studentFor(actor, id);
       if (old.deleting) return fail("শিক্ষার্থী মুছে ফেলা হচ্ছে",409);
       const next = normalizeStudentEdit({ ...old, ...(body.values || {}) },{allowMissingPhone:!old.uid||old.importIncomplete===true});
-      if(actor.role!=="principal"&&!visible(actor,{grade:next.grade}))
+      if(!["principal","staff_manager"].includes(actor.role)&&!visible(actor,{grade:next.grade}))
         return fail("এই শ্রেণির শিক্ষার্থীর তথ্য পরিবর্তনের অনুমতি নেই",403);
       if (next.grade >= 9) {
         let derived;
@@ -515,7 +515,7 @@ export async function POST(req) {
       await audit(actor, action, id); return json({ok:true});
     }
     if (action === "settings.switches") {
-      needRole(actor, ["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       const values = {};
       for (const key of ["admissionOpen", "bannerEnabled"]) if (typeof body[key] === "boolean") values[key] = body[key];
       for (const key of ["bannerText", "bannerLinkText"]) if (typeof body[key] === "string") values[key] = cleanText(body[key], 200);
@@ -525,7 +525,7 @@ export async function POST(req) {
       return json({ ok: true, settings: values });
     }
     if (action === "student.promote") {
-      needRole(actor, ["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       const all = body.all === true;
       const ids = Array.isArray(body.studentIds) ? [...new Set(body.studentIds.map(v => cleanText(v, 120)).filter(Boolean))].slice(0, 950) : [];
       if (!all && !ids.length) return fail("প্রমোশনের জন্য শিক্ষার্থী নির্বাচন করুন");
@@ -625,7 +625,7 @@ export async function POST(req) {
       return json({ ok: true, promoted, ranked: byRank ? plans.filter(pl => rankOf.has(pl.st.id)).length : 0, boardPromoted: revoke ? 0 : boardPlans.length, boardRevoked: revoke ? boardPlans.length : 0, skipped });
     }
     if(action==="student.secondaryPin.set"||action==="student.secondaryPin.clear"){
-      needRole(actor,["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       const id=cleanText(body.studentId,120);
       if(!id||id.includes("/"))return fail("Select a student",400);
       const student=await store.collection("students").doc(id).get();
@@ -662,7 +662,7 @@ export async function POST(req) {
       return json({ok:true});
     }
     if (action === "student.activate") {
-      needRole(actor,["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       const id=cleanText(body.studentId,120),pin=normalizePin(body.pin);
       if(!id||id.includes("/")||!pin)return fail("শিক্ষার্থী ও ৫ সংখ্যার PIN সঠিকভাবে দিন");
       const studentRef=store.collection("students").doc(id),snap=await studentRef.get();
@@ -698,12 +698,12 @@ export async function POST(req) {
       return json({ok:true});
     }
     if (action === "student.delete") {
-      needRole(actor,["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       if(body.confirmed!==true)return fail("শিক্ষার্থী মুছে ফেলার আগে নিশ্চিত করুন");
       return removeStudentRecords(actor,cleanText(body.studentId,120),store,action);
     }
     if (action === "routine.save") {
-      needRole(actor, ["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       const routine=normalizeRoutine(body);
       const id=cleanText(body.id,140);
       const ref=id?store.collection("routines").doc(id):store.collection("routines").doc();
@@ -715,7 +715,7 @@ export async function POST(req) {
       return json({ok:true,id:ref.id,routine:{id:ref.id,...routine,createdAt:previous?.data()?.createdAt||now,updatedAt:now,updatedBy:actor.uid}});
     }
     if (action === "routine.delete") {
-      needRole(actor, ["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       const id=cleanText(body.id,140);
       if(!id)return fail("রুটিন নির্বাচন করুন");
       const ref=store.collection("routines").doc(id);
@@ -725,7 +725,7 @@ export async function POST(req) {
       return json({ok:true,id});
     }
     if (action === "notice.save") {
-      needRole(actor, ["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       const title = cleanText(body.title, 170), message = cleanText(body.message, 3000);
       if (!title || !message) return fail("শিরোনাম ও বিবরণ দিন");
       const imageUrl=cleanText(body.imageUrl,1200),pdfUrl=cleanText(body.pdfUrl,1200);
@@ -742,13 +742,13 @@ export async function POST(req) {
       await audit(actor, action, ref.id); return json({ ok: true,notice:{id:ref.id,...record} });
     }
     if (action === "notice.delete") {
-      needRole(actor, ["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       if (!body.id) return fail("নোটিশ নির্বাচন করুন");
       await store.collection("notices").doc(String(body.id)).delete();
       await audit(actor, action, body.id); return json({ ok: true,id:String(body.id) });
     }
     if (action === "settings.update") {
-      needRole(actor, ["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       const keys=["photoUrl","photoUrl2","principalPhotoUrl","assistantPrincipalPhotoUrl","staffManagerPhotoUrl","founderPhotoUrl"];
       const values={};
       for(const key of keys){
@@ -788,7 +788,7 @@ export async function POST(req) {
       await audit(actor, action, "school"); return json({ ok: true });
     }
     if(action==="guardian.approve"||action==="guardian.reject"){
-      needRole(actor,["principal","assistant_principal"]);
+      needRole(actor,["principal","assistant_principal","staff_manager"]);
       const id=cleanText(body.id,140);
       if(!id||id.includes("/"))return fail("অভিভাবক আবেদন নির্বাচন করুন");
       const requestRef=store.collection("guardianRequests").doc(id),requestSnap=await requestRef.get();
@@ -822,14 +822,14 @@ export async function POST(req) {
       await audit(actor,action,id);return json({ok:true});
     }
     if (action === "account.create") {
-      needRole(actor, ["principal","assistant_principal"]);
+      needRole(actor,["principal","assistant_principal","staff_manager"]);
       const name=cleanText(body.name,120),phone=normalizePhone(body.phone),pin=normalizePin(body.pin);
       if(!name||!phone||!pin)return fail("নাম, মোবাইল নম্বর ও ৫ সংখ্যার PIN সঠিকভাবে দিন");
       const photoUrl=cleanText(body.photoUrl,1000);
       if(photoUrl&&!/^https:\/\/[^\s]+$/i.test(photoUrl))return fail("শুধুমাত্র সঠিক HTTPS ছবি URL গ্রহণযোগ্য");
       const chosenRoles=Array.isArray(body.roles)?body.roles:[body.role];
       const privilegedRole=chosenRoles.length===1&&["assistant_principal","staff_manager"].includes(chosenRoles[0])?chosenRoles[0]:"";
-      if(privilegedRole&&actor.role!=="principal")return fail("প্রশাসনিক অ্যাকাউন্ট তৈরি করার অনুমতি শুধু প্রধান শিক্ষকের",403);
+      if(privilegedRole&&!["principal","staff_manager"].includes(actor.role))return fail("প্রশাসনিক অ্যাকাউন্ট তৈরি করার অনুমতি শুধু প্রধান শিক্ষকের",403);
       const assignments=privilegedRole?null:teacherAssignments({...body,roles:chosenRoles},{});
       const user = await adminAuth().createUser({ displayName: name });
       createdUid = user.uid;
@@ -840,7 +840,7 @@ export async function POST(req) {
       await audit(actor, action, user.uid); return json({ ok: true });
     }
     if (action === "account.update") {
-      needRole(actor,["principal","assistant_principal"]);
+      needRole(actor,["principal","assistant_principal","staff_manager"]);
       const uid=cleanText(body.uid,128),values=body.values||{};
       if(!uid||uid.includes("/"))return fail("অ্যাকাউন্ট সঠিক নয়");
       const userRef=store.collection("users").doc(uid),current=await userRef.get();
@@ -896,7 +896,7 @@ export async function POST(req) {
       return json({ok:true,relogin:uid===actor.uid&&!!pin});
     }
     if (action === "account.delete") {
-      needRole(actor,["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       const uid=cleanText(body.uid,128);
       if(!uid||uid.includes("/"))return fail("অ্যাকাউন্ট সঠিক নয়");
       if(uid===actor.uid)return fail("নিজের অ্যাকাউন্ট ডিলিট করা যাবে না",403);
@@ -1006,7 +1006,7 @@ export async function POST(req) {
       return json({ok:true,studentId,linkedExisting:!!found.match});
     }
     if (action === "application.cleanup") {
-      needRole(actor, ["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       const [rejected,deleted] = await Promise.all([
         store.collection("admissions").where("status","==","rejected").get(),
         store.collection("admissions").where("status","==","student_deleted").get()
@@ -1079,7 +1079,7 @@ export async function POST(req) {
       await audit(actor,action,ref.id);return json({ok:true,id:ref.id,days});
     }
     if(action==="staff.leave.record"){
-      needRole(actor,["principal","assistant_principal"]);
+      needRole(actor,["principal","assistant_principal","staff_manager"]);
       const uid=cleanText(body.uid,128),startDate=cleanText(body.startDate,10),endDate=cleanText(body.endDate,10);
       const days=leaveDayCount(startDate,endDate),year=Number(startDate.slice(0,4)),reason=cleanText(body.reason,500);
       if(!uid||uid.includes("/")||!days||Number(endDate.slice(0,4))!==year||!Number.isInteger(year)||year<2020||year>2100||!reason)
@@ -1093,7 +1093,7 @@ export async function POST(req) {
       await audit(actor,action,ref.id);return json({ok:true,id:ref.id,days});
     }
     if(action==="staff.leave.delete"){
-      needRole(actor,["principal","assistant_principal"]);
+      needRole(actor,["principal","assistant_principal","staff_manager"]);
       const id=cleanText(body.id,140);
       if(!id||id.includes("/"))return fail("ছুটির রেকর্ড নির্বাচন করুন");
       const ref=store.collection("staffLeaveRequests").doc(id);
@@ -1109,7 +1109,7 @@ export async function POST(req) {
       await audit(actor,action,id);return json({ok:true,id});
     }
     if(action==="staff.leave.balance.set"){
-      needRole(actor,["principal","assistant_principal"]);
+      needRole(actor,["principal","assistant_principal","staff_manager"]);
       const uid=cleanText(body.uid,128),year=Number(body.year),entitlementDays=Number(body.entitlementDays);
       if(!uid||uid.includes("/")||!Number.isInteger(year)||year<2020||year>2100||
          !Number.isInteger(entitlementDays)||entitlementDays<0||entitlementDays>365)return fail("শিক্ষক, বছর ও ০–৩৬৫ দিনের বরাদ্দ যাচাই করুন");
@@ -1125,7 +1125,7 @@ export async function POST(req) {
       await audit(actor,action,uid+"_"+year);return json({ok:true});
     }
     if(action==="staff.leave.review"){
-      needRole(actor,["principal","assistant_principal"]);
+      needRole(actor,["principal","assistant_principal","staff_manager"]);
       const id=cleanText(body.id,140),status=body.status;
       if(!id||id.includes("/")||!["approved","rejected"].includes(status))return fail("আবেদন ও সিদ্ধান্ত সঠিকভাবে নির্বাচন করুন");
       const ref=store.collection("staffLeaveRequests").doc(id),now=iso();
@@ -1190,7 +1190,7 @@ export async function POST(req) {
       return json({ok:true,examId:ref.id,scopeGrade});
     }
     if(action==="exam.update"){
-      needRole(actor,["principal","class_teacher"]);
+      needRole(actor,["principal","class_teacher","staff_manager"]);
       const id=cleanText(body.examId,150),name=cleanText(body.name,130);
       if(!id||id.includes("/")||!name)return fail("Select an exam and enter its name",400);
       const raw=body.scopeGrade??"all";
@@ -1209,7 +1209,7 @@ export async function POST(req) {
       return json({ok:true,examId:id});
     }
     if(action==="exam.delete"){
-      needRole(actor,["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       const id=cleanText(body.examId,150);
       if(!id||id.includes("/")||body.confirmed!==true)return fail("Select and confirm an exam to remove",400);
       const ref=store.collection("exams").doc(id);
@@ -1224,7 +1224,7 @@ export async function POST(req) {
       return json({ok:true,examId:id,archived:true});
     }
     if(action==="result.publish"){
-      needRole(actor,["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       const examId=cleanText(body.examId,150),studentId=cleanText(body.studentId,150);
       if(!examId||!studentId||examId.includes("/")||studentId.includes("/"))
        return fail("পরীক্ষা ও শিক্ষার্থী নির্বাচন করুন");
@@ -1247,7 +1247,7 @@ export async function POST(req) {
       return json({ok:true,published});
     }
     if (action === "exam.publish") {
-      needRole(actor, ["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       const ref = store.collection("exams").doc(cleanText(body.examId, 150));
       const examSnap=await ref.get();
       if(!examSnap.exists||examSnap.data()?.deleted)return fail("Exam not found",404);
@@ -1317,7 +1317,7 @@ export async function POST(req) {
       return json({ok:true,count:entries.length});
     }
     if (action === "ledger.add") {
-      needRole(actor, ["principal", "class_teacher"]);
+      needRole(actor,["principal", "class_teacher","staff_manager"]);
       const type = body.type, amount = parseBanglaNumber(body.amount), grade = parseBanglaNumber(body.grade),
         description = cleanText(body.description, 250);
       if (!["income", "expense"].includes(type) || !Number.isFinite(amount) || amount <= 0 || amount > 10000000 ||
@@ -1329,7 +1329,7 @@ export async function POST(req) {
       await audit(actor, action, ref.id); return json({ ok: true });
     }
     if (action === "student.dues") {
-      needRole(actor, ["principal", "class_teacher"]);
+      needRole(actor,["principal", "class_teacher","staff_manager"]);
       const student = await studentFor(actor, cleanText(body.studentId, 120));
       const amount = parseBanglaNumber(body.amount);
       if (!Number.isFinite(amount) || amount < 0 || amount > 10000000) return fail("সঠিক পাওনা দিন");
@@ -1337,7 +1337,7 @@ export async function POST(req) {
       await audit(actor, action, student.id); return json({ ok: true });
     }
     if (action === "student.subjects") {
-      needRole(actor, ["principal", "class_teacher"]);
+      needRole(actor,["principal", "class_teacher","staff_manager"]);
       const student = await studentFor(actor, cleanText(body.studentId, 120));
       if (student.grade < 9) return fail("শুধু ৯ম ও ১০ম শ্রেণির জন্য");
       const group=body.group||student.group, choice=body.optionalId, elective=body.elective||student.elective;
@@ -1350,7 +1350,7 @@ export async function POST(req) {
       await audit(actor, action, student.id); return json({ ok: true });
     }
     if (action === "payment.verify") {
-      needRole(actor, ["principal"]);
+      needRole(actor,["principal","staff_manager"]);
       const ref = store.collection("admissions").doc(cleanText(body.id, 150));
       if (!(await ref.get()).exists) return fail("আবেদন পাওয়া যায়নি");
       await ref.update({ paymentStatus: "verified_manually", paymentVerifiedBy: actor.uid, paymentVerifiedAt: iso() });
