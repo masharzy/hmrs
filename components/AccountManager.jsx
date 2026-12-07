@@ -41,7 +41,9 @@ export default function AccountManager({actor,request,mutate,working,error}){
  const [modal,setModal]=useState(null),[values,setValues]=useState(empty),[localError,setLocalError]=useState("");
  const [photoBusy,setPhotoBusy]=useState(false);
  const [resetPin,setResetPin]=useState("");
- const [resetBusy,setResetBusy]=useState(false);\n const [assignmentGrade,setAssignmentGrade]=useState("6");\n useEffect(()=>{const timer=setTimeout(()=>{setDebounced(search.trim());setPage(1)},280);return()=>clearTimeout(timer)},[search]);
+ const [resetBusy,setResetBusy]=useState(false);
+ const [assignmentGrade,setAssignmentGrade]=useState("6");
+ useEffect(()=>{const timer=setTimeout(()=>{setDebounced(search.trim());setPage(1)},280);return()=>clearTimeout(timer)},[search]);
  useEffect(()=>{
   let active=true;setLoading(true);
   request("staff.accounts",{params:"page="+page+"&q="+encodeURIComponent(debounced)})
@@ -101,7 +103,8 @@ export default function AccountManager({actor,request,mutate,working,error}){
   if(privileged&&(values.roles.length!==1||modal.kind!=="create")){setLocalError("প্রশাসনিক ভূমিকা আলাদা অ্যাকাউন্ট হিসেবে তৈরি করুন");return}
   if(!privileged&&values.roles.includes("teacher")&&!values.teachingClasses.length){setLocalError("Select the classes this teacher teaches");return}
   if(!privileged&&values.roles.includes("class_teacher")&&!values.classTeacherClasses.length){setLocalError("Select the homeroom classes");return}
-  if(!privileged&&values.roles.includes("teacher")&&!Object.values(values.subjectAssignments||{}).some(ids=>Array.isArray(ids)&&ids.length)){setLocalError("প্রথমে শ্রেণি নির্বাচন করে বিষয় বরাদ্দ করুন");return}\n  if(!privileged&&!values.roles.includes("teacher")&&values.teachingSubjects.length===0){setLocalError("Select at least one teaching subject");return}
+  if(!privileged&&values.roles.includes("teacher")&&!Object.values(values.subjectAssignments||{}).some(ids=>Array.isArray(ids)&&ids.length)){setLocalError("প্রথমে শ্রেণি নির্বাচন করে বিষয় বরাদ্দ করুন");return}
+  if(!privileged&&!values.roles.includes("teacher")&&values.teachingSubjects.length===0){setLocalError("Select at least one teaching subject");return}
   if(modal.kind==="create"&&!/^\d{5}$/.test(values.pin)){setLocalError("Enter a 5-digit PIN");return}
   if(modal.kind==="edit"&&values.pin&&!/^\d{5}$/.test(values.pin)){setLocalError("Enter a 5-digit PIN");return}
   const r=modal.kind==="create"
