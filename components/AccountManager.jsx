@@ -3,14 +3,14 @@ import { useEffect, useState } from "react";
 import { Pencil, Trash2, X, AlertTriangle, UserPlus, Search, Check, BookOpen, Users, Upload, UserRound, KeyRound } from "lucide-react";
 import { firebaseAuth } from "../lib/firebase-client";
 import { toAsciiDigits } from "../lib/bangla-numbers";
-import { CLASS_OPTIONS, TEACHER_SUBJECT_OPTIONS } from "../lib/teacher-subjects";
+import { CLASS_OPTIONS, TEACHER_SUBJECT_OPTIONS, subjectsForClass } from "../lib/teacher-subjects";
 import {enSubject} from "../lib/result-english.js";
 const EN_CLASSES=CLASS_OPTIONS.map(option=>({...option,label:"Class "+option.value}));
 const EN_SUBJECTS=TEACHER_SUBJECT_OPTIONS.map(option=>({...option,name:enSubject(option.id,option.name)}));
 import PinInput from "./PinInput";
 
 const roles={teacher:"বিষয় শিক্ষক",class_teacher:"শ্রেণি শিক্ষক",assistant_principal:"সহকারী প্রধান শিক্ষক",staff_manager:"স্টাফ ম্যানেজার"};
-const empty=()=>({name:"",phone:"",pin:"",roles:["teacher"],teachingClasses:[],classTeacherClasses:[],teachingSubjects:[],photoUrl:"",active:true});
+const empty=()=>({name:"",phone:"",pin:"",roles:["teacher"],teachingClasses:[],classTeacherClasses:[],teachingSubjects:[],subjectAssignments:{},photoUrl:"",active:true});
 function Choices({label,options,values,onChange,kind="classes",description="",searchable=false}){
  const [query,setQuery]=useState("");
  const filtered=searchable?options.filter(o=>(o.label||o.name||"").toLowerCase().includes(query.trim().toLowerCase())):options;
@@ -41,7 +41,7 @@ export default function AccountManager({actor,request,mutate,working,error}){
  const [modal,setModal]=useState(null),[values,setValues]=useState(empty),[localError,setLocalError]=useState("");
  const [photoBusy,setPhotoBusy]=useState(false);
  const [resetPin,setResetPin]=useState("");
- const [resetBusy,setResetBusy]=useState(false);
+ const [resetBusy,setResetBusy]=useState(false);\n const [assignmentGrade,setAssignmentGrade]=useState("6");
  useEffect(()=>{const timer=setTimeout(()=>{setDebounced(search.trim());setPage(1)},280);return()=>clearTimeout(timer)},[search]);
  useEffect(()=>{
   let active=true;setLoading(true);
@@ -54,14 +54,14 @@ export default function AccountManager({actor,request,mutate,working,error}){
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[page,debounced,revision]);
  const maxPage=Math.max(1,Math.ceil(total/20));
- function openCreate(){setModal({kind:"create"});setValues(empty());setLocalError("")}
+ function openCreate(){setModal({kind:"create"});setValues(empty());setAssignmentGrade("6");setLocalError("")}
  function openEdit(user){
-  setModal({kind:"edit",user});setLocalError("");
+  setModal({kind:"edit",user});setLocalError("");setAssignmentGrade(String((user.teachingClasses||user.assignedClasses||[])[0]||6));
   const roles=user.roles||[user.role];
   setValues({name:user.name||"",phone:user.phone||"",pin:"",roles,
    teachingClasses:roles.includes("teacher")?(user.teachingClasses||user.assignedClasses||[]).map(String):[],
    classTeacherClasses:roles.includes("class_teacher")?(user.classTeacherClasses||user.assignedClasses||[]).map(String):[],
-   teachingSubjects:(user.teachingSubjects||[]).map(String),photoUrl:user.photoUrl||"",active:user.active!==false});
+   teachingSubjects:(user.teachingSubjects||[]).map(String),subjectAssignments:user.subjectAssignments||{},photoUrl:user.photoUrl||"",active:user.active!==false});
  }
  function close(){if(working||photoBusy||resetBusy)return;setModal(null);setLocalError("");setResetPin("")}
  async function resetStaffPin(e){
@@ -102,7 +102,7 @@ export default function AccountManager({actor,request,mutate,working,error}){
   if(privileged&&(values.roles.length!==1||modal.kind!=="create")){setLocalError("প্রশাসনিক ভূমিকা আলাদা অ্যাকাউন্ট হিসেবে তৈরি করুন");return}
   if(!privileged&&values.roles.includes("teacher")&&!values.teachingClasses.length){setLocalError("Select the classes this teacher teaches");return}
   if(!privileged&&values.roles.includes("class_teacher")&&!values.classTeacherClasses.length){setLocalError("Select the homeroom classes");return}
-  if(!privileged&&values.teachingSubjects.length===0){setLocalError("Select at least one teaching subject");return}
+  if(!privileged&&values.roles.includes("teacher")&&!Object.values(values.subjectAssignments||{}).some(ids=>Array.isArray(ids)&&ids.length)){setLocalError("প্রথমে শ্রেণি নির্বাচন করে বিষয় বরাদ্দ করুন");return}\n  if(!privileged&&!values.roles.includes("teacher")&&values.teachingSubjects.length===0){setLocalError("Select at least one teaching subject");return}
   if(modal.kind==="create"&&!/^\d{5}$/.test(values.pin)){setLocalError("Enter a 5-digit PIN");return}
   if(modal.kind==="edit"&&values.pin&&!/^\d{5}$/.test(values.pin)){setLocalError("Enter a 5-digit PIN");return}
   const r=modal.kind==="create"
@@ -126,7 +126,7 @@ export default function AccountManager({actor,request,mutate,working,error}){
     <td className="font-bold"><span className="inline-flex items-center gap-2">{u.photoUrl&&<img src={u.photoUrl} alt="" style={{width:34,height:34,objectFit:"cover",borderRadius:"50%"}}/>}{u.name}</span>{u.active===false&&<span className="chip gray ml-2">Inactive</span>}</td>
     <td>{toAsciiDigits(u.phone||"—")}</td><td>{(u.roles||[u.role]).map(r=>roles[r]).filter(Boolean).join(" + ")}</td>
     <td>{[...new Set([...(u.teachingClasses||[]),...(u.classTeacherClasses||[]),...(u.assignedClasses||[])])].map(toAsciiDigits).join(", ")||"—"}</td>
-    <td className="hmrs-teacher-subject-summary">{(u.teachingSubjects||[]).map(id=>enSubject(id,TEACHER_SUBJECT_OPTIONS.find(s=>s.id===id)?.name)||id).join(", ")||"—"}</td>
+    <td className="hmrs-teacher-subject-summary">{u.subjectAssignments?Object.entries(u.subjectAssignments).map(([grade,ids])=>"শ্রেণি "+toAsciiDigits(grade)+": "+(ids||[]).map(id=>enSubject(id,TEACHER_SUBJECT_OPTIONS.find(s=>s.id===id)?.name)||id).join(", ")).join(" · "):(u.teachingSubjects||[]).map(id=>enSubject(id,TEACHER_SUBJECT_OPTIONS.find(s=>s.id===id)?.name)||id).join(", ")||"—"}</td>
     <td><div className="inline-actions">{["assistant_principal","staff_manager"].includes(u.role)?null:<><button className="btn sm" type="button" onClick={()=>openEdit(u)}><Pencil size={14}/> Edit</button><button className="btn sm danger" type="button" onClick={()=>{setLocalError("");setModal({kind:"delete",user:u})}}><Trash2 size={14}/> Delete</button></>}
      <button className="btn sm" type="button" onClick={()=>{setLocalError("");setResetPin("");setModal({kind:"reset",user:u})}}><KeyRound size={14}/> PIN Reset</button></div></td>
    </tr>)}
