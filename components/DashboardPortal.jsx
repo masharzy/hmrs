@@ -52,7 +52,7 @@ const roles={
  teacher: [["overview","Overview",LayoutDashboard],["students","Student",Users],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির আবেদন ও হিসাব",CalendarDays],["marks","Input Results",FilePenLine],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
  class_teacher: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির আবেদন ও হিসাব",CalendarDays],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["finance","Class Accounts",Wallet],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
  assistant_principal: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির হিসাব",CalendarDays],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts & PIN Reset",ShieldCheck],["security","Login Security",LockKeyhole],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
- staff_manager: [["overview","Overview",LayoutDashboard],["admissions","ভর্তি অনুমোদন",ClipboardCheck],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["accounts","PIN Reset",ShieldCheck],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
+ staff_manager: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির হিসাব",CalendarDays],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts & PIN Reset",ShieldCheck],["security","Login Security",LockKeyhole],["settings","Website Settings",Settings],["donors","দাতা সদস্য",UserPlus],["certificates","ছাড়পত্র ও প্রশংসাপত্র",FileText],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
  principal: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির হিসাব",CalendarDays],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts",ShieldCheck],["security","Login Security",LockKeyhole],["settings","Website Settings",Settings],["donors","দাতা সদস্য",UserPlus],["certificates","ছাড়পত্র ও প্রশংসাপত্র",FileText],["profile","নিজের PIN পরিবর্তন",LockKeyhole]]
 };
 const Field=({label,children})=><label className="field">{label}{children}</label>;
@@ -169,7 +169,8 @@ export default function DashboardPortal() {
  const [ledgerForm,setLedgerForm]=useState({type:"income",amount:"",grade:"6",description:""});
  const [photo,setPhoto]=useState(""),[photo2,setPhoto2]=useState(""),[subtitle,setSubtitle]=useState(""),[uploadFile,setUploadFile]=useState(null),[uploadFile2,setUploadFile2]=useState(null);
  const [staffGeofenceForm,setStaffGeofenceForm]=useState({latitude:"",longitude:"",radiusMeters:"150"});
- const [schoolProfiles,setSchoolProfiles]=useState({principalName:"",principalDesignation:"প্রধান শিক্ষক",principalPhotoUrl:"",assistantPrincipalName:"",assistantPrincipalDesignation:"সহকারী প্রধান শিক্ষক",assistantPrincipalPhotoUrl:"",staffManagerName:"",staffManagerDesignation:"স্টাফ ম্যানেজার",staffManagerPhotoUrl:"",founderName:"",founderDesignation:"প্রতিষ্ঠাতা",founderPhotoUrl:""});
+ const schoolProfileValue=(settings,key,fallback)=>{const value=settings?.[key]||fallback;if(key==="principalName"&&value==="MAHDY ABRAR SHARZY")return "MAHMUDUR RAHMAN SARKER";return value};
+ const [schoolProfiles,setSchoolProfiles]=useState({principalName:"MAHMUDUR RAHMAN SARKER",principalDesignation:"প্রধান শিক্ষক",principalPhotoUrl:"",assistantPrincipalName:"",assistantPrincipalDesignation:"সহকারী প্রধান শিক্ষক",assistantPrincipalPhotoUrl:"",staffManagerName:"MAHDY ABRAR SHARZY",staffManagerDesignation:"স্টাফ ম্যানেজার",staffManagerPhotoUrl:"",founderName:"",founderDesignation:"প্রতিষ্ঠাতা",founderPhotoUrl:""});
  const photoUploadInput=useRef(null),photo2UploadInput=useRef(null),founderPhotoUploadInput=useRef(null);
  const [founderUploadFile,setFounderUploadFile]=useState(null);
  const [donors,setDonors]=useState([]);
@@ -202,7 +203,7 @@ export default function DashboardPortal() {
    if(cached.profile)setProfile(cached.profile);
    if(cached.data){
     setData(old=>({...old,...cached.data}));
-    if(cached.data.settings){setPhoto(cached.data.settings.photoUrl||"");setPhoto2(cached.data.settings.photoUrl2||"");setSubtitle(cached.data.settings.subtitle||"");setStaffGeofenceForm({latitude:cached.data.settings.staffGeofenceLatitude??"",longitude:cached.data.settings.staffGeofenceLongitude??"",radiusMeters:String(cached.data.settings.staffGeofenceRadiusMeters||150)});setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,cached.data.settings[k]||old[k]]))}));setDonors(Array.isArray(cached.data.settings.donors)?cached.data.settings.donors:[])}
+    if(cached.data.settings){setPhoto(cached.data.settings.photoUrl||"");setPhoto2(cached.data.settings.photoUrl2||"");setSubtitle(cached.data.settings.subtitle||"");setStaffGeofenceForm({latitude:cached.data.settings.staffGeofenceLatitude??"",longitude:cached.data.settings.staffGeofenceLongitude??"",radiusMeters:String(cached.data.settings.staffGeofenceRadiusMeters||150)});setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,schoolProfileValue(cached.data.settings,k,old[k])]))}));setDonors(Array.isArray(cached.data.settings.donors)?cached.data.settings.donors:[])}
    }
    return;
   }
@@ -219,7 +220,7 @@ export default function DashboardPortal() {
     if(r.profile)setProfile(r.profile);
     if(r.data){
      setData(old=>({...old,...r.data}));
-     if(r.data.settings){setPhoto(r.data.settings.photoUrl||"");setPhoto2(r.data.settings.photoUrl2||"");setSubtitle(r.data.settings.subtitle||"");setStaffGeofenceForm({latitude:r.data.settings.staffGeofenceLatitude??"",longitude:r.data.settings.staffGeofenceLongitude??"",radiusMeters:String(r.data.settings.staffGeofenceRadiusMeters||150)});setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,r.data.settings[k]||old[k]]))}));setDonors(Array.isArray(r.data.settings.donors)?r.data.settings.donors:[])}
+     if(r.data.settings){setPhoto(r.data.settings.photoUrl||"");setPhoto2(r.data.settings.photoUrl2||"");setSubtitle(r.data.settings.subtitle||"");setStaffGeofenceForm({latitude:r.data.settings.staffGeofenceLatitude??"",longitude:r.data.settings.staffGeofenceLongitude??"",radiusMeters:String(r.data.settings.staffGeofenceRadiusMeters||150)});setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,schoolProfileValue(r.data.settings,k,old[k])]))}));setDonors(Array.isArray(r.data.settings.donors)?r.data.settings.donors:[])}
     }
    }
   }finally{if(loadSequence.current===seq)setLoadingSection(false);if(activeRouteRequest.current===controller)activeRouteRequest.current=null}
@@ -241,7 +242,7 @@ export default function DashboardPortal() {
     if(p.profile)setProfile(p.profile);
     if(p.data){
      setData(old=>({...old,...p.data}));
-     if(p.data.settings){setPhoto(p.data.settings.photoUrl||"");setPhoto2(p.data.settings.photoUrl2||"");setSubtitle(p.data.settings.subtitle||"");setStaffGeofenceForm({latitude:p.data.settings.staffGeofenceLatitude??"",longitude:p.data.settings.staffGeofenceLongitude??"",radiusMeters:String(p.data.settings.staffGeofenceRadiusMeters||150)});setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,p.data.settings[k]||old[k]]))}));setDonors(Array.isArray(p.data.settings.donors)?p.data.settings.donors:[])}
+     if(p.data.settings){setPhoto(p.data.settings.photoUrl||"");setPhoto2(p.data.settings.photoUrl2||"");setSubtitle(p.data.settings.subtitle||"");setStaffGeofenceForm({latitude:p.data.settings.staffGeofenceLatitude??"",longitude:p.data.settings.staffGeofenceLongitude??"",radiusMeters:String(p.data.settings.staffGeofenceRadiusMeters||150)});setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,schoolProfileValue(p.data.settings,k,old[k])]))}));setDonors(Array.isArray(p.data.settings.donors)?p.data.settings.donors:[])}
     }
     routeCache.current.set(routeKey(tab,date,examId),{profile:p.profile,data:p.data});
     loadedRoutes.current.add(routeKey(tab,date,examId));
@@ -379,9 +380,9 @@ export default function DashboardPortal() {
  },[resultRows]);
 
  const selectedResultsRow=resultRows.find(x=>x.student.id===selectedResultsStudent);
- const selectedResultsMetrics=useMemo(()=>{if(!selectedResultsRow||actor?.role!=="principal")return null;try{return buildClassResultMetrics(selectedResultsRow.student,students,data.marks||[])}catch{return null}},[selectedResultsRow,students,data.marks,actor?.role]);
+ const selectedResultsMetrics=useMemo(()=>{if(!selectedResultsRow||!["principal","staff_manager"].includes(actor?.role))return null;try{return buildClassResultMetrics(selectedResultsRow.student,students,data.marks||[])}catch{return null}},[selectedResultsRow,students,data.marks,actor?.role]);
  const individualMetrics=useMemo(()=>{
-  if(!chosen||actor?.role!=="principal")return null;
+  if(!chosen||!["principal","staff_manager"].includes(actor?.role))return null;
   try{return buildClassResultMetrics(chosen,students,data.marks||[])}catch{return null}
  },[chosen,students,data.marks,actor?.role]);
  const summary=data.overview||{students:0,applications:0,present:0,absent:0};
@@ -562,10 +563,10 @@ export default function DashboardPortal() {
           <p>Phone: {toAsciiDigits(activeApplication.studentPhone)} · 4th Subject: {activeApplication.optionalSubject||"Not selected yet"}</p>
           <AdmissionApproval key={activeApplication.id} item={activeApplication} mutate={async(action,params)=>{
             const result=await mutate(action,params);if(result&&action==="application.approve")setActiveApplicationId("");return result;
-           }} busy={working} principal={actor.role==="principal"}/>
+           }} busy={working} principal={["principal","staff_manager"].includes(actor.role)}/>
          </section>}
         <div className="dashboard-toolbar"><div><h2 className="section-title">Student Records</h2><p className="muted text-xs">{toAsciiDigits(filtered.length)} students</p></div>
-         {actor.role==="principal"&&<button className="btn" onClick={()=>setPromoting({})}><ArrowUpCircle size={15}/> Promote Students</button>}
+         {["principal","staff_manager"].includes(actor.role)&&<button className="btn" onClick={()=>setPromoting({})}><ArrowUpCircle size={15}/> Promote Students</button>}
          <div className="hmrs-student-filters">
            <label className="field">Class<select value={studentGrade} onChange={e=>{setStudentGrade(e.target.value);setStudentGroup("");setPage(1)}}>
             <option value="">All Classes</option>{gradeChoices.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
@@ -580,11 +581,11 @@ export default function DashboardPortal() {
          <td>{formatClassEnglish(toAsciiDigits(s.grade),s.group)}</td>
          <td>{toAsciiDigits(s.roll)}</td><td>BDT  {toAsciiDigits(s.due||0)}</td>
          <td><div className="inline-actions"><button className="btn sm" onClick={()=>{chooseStudent(s.id);window.history.pushState(null,"","/dashboard/marks")}}><FilePenLine size={14}/> Marks</button>
-          <>{actor.role==="principal"&&<PrincipalGuardianActions student={s} request={request}/>}{actor.role==="class_teacher"&&<AttendanceContactActions student={s} status="contact"/>}
+          <>{["principal","staff_manager"].includes(actor.role)&&<PrincipalGuardianActions student={s} request={request}/>}{actor.role==="class_teacher"&&<AttendanceContactActions student={s} status="contact"/>}
            <button className="btn sm" onClick={()=>setEditing({type:"student",item:s})}><Pencil size={14}/> Edit</button>
            {pendingByStudent.get(s.id)&&<button className="btn sm" onClick={()=>setActiveApplicationId(pendingByStudent.get(s.id).id)}>Application</button>}
-           {actor.role==="principal"&&<button className="btn sm" onClick={()=>setPromoting({student:s})}><ArrowUpCircle size={14}/> {Number(s.grade)>=10?(s.boardPromoted?"Board ✓":"Promote to Board"):"Promote"}</button>}
-           {actor.role==="principal"&&<button className="btn sm danger" onClick={()=>setDeleting(s)}><Trash2 size={14}/> Delete</button>}</></div></td>
+           {["principal","staff_manager"].includes(actor.role)&&<button className="btn sm" onClick={()=>setPromoting({student:s})}><ArrowUpCircle size={14}/> {Number(s.grade)>=10?(s.boardPromoted?"Board ✓":"Promote to Board"):"Promote"}</button>}
+           {["principal","staff_manager"].includes(actor.role)&&<button className="btn sm danger" onClick={()=>setDeleting(s)}><Trash2 size={14}/> Delete</button>}</></div></td>
         </tr>)}</tbody></table>{!filtered.length&&<p className="empty">No students found</p>}</div>
         <div className="dashboard-mobile-records">{pageItems.map(s=><div className="panel dashboard-mobile-record" key={s.id}>
          <b>{s.name}</b>{pendingByStudent.get(s.id)&&<span className="hmrs-application-status">Application Pending</span>}{(s.importIncomplete||s.loginPending||missingFieldsFor(s).length>0)&&
@@ -592,17 +593,17 @@ export default function DashboardPortal() {
             onClick={()=>setEditing({type:"student",item:s})}><AlertTriangle size={15}/> Incomplete Information</button>}
            <p className="muted text-xs mt-1">{formatClassEnglish(toAsciiDigits(s.grade),s.group)} · Roll {toAsciiDigits(s.roll)} · Dues BDT  {toAsciiDigits(s.due||0)}</p>
          <div className="inline-actions mt-3"><button className="btn sm" onClick={()=>{chooseStudent(s.id);window.history.pushState(null,"","/dashboard/marks")}}><FilePenLine size={14}/> Marks</button>
-          <>{actor.role==="principal"&&<PrincipalGuardianActions student={s} request={request}/>}{actor.role==="class_teacher"&&<AttendanceContactActions student={s} status="contact"/>}
+          <>{["principal","staff_manager"].includes(actor.role)&&<PrincipalGuardianActions student={s} request={request}/>}{actor.role==="class_teacher"&&<AttendanceContactActions student={s} status="contact"/>}
            <button className="btn sm" onClick={()=>setEditing({type:"student",item:s})}><Pencil size={14}/> Edit</button>
-           {actor.role==="principal"&&<button className="btn sm" onClick={()=>setPromoting({student:s})}><ArrowUpCircle size={14}/> {Number(s.grade)>=10?(s.boardPromoted?"Board ✓":"Promote to Board"):"Promote"}</button>}
-           {actor.role==="principal"&&<button className="btn sm danger" onClick={()=>setDeleting(s)}><Trash2 size={14}/> Delete</button>}</></div>
+           {["principal","staff_manager"].includes(actor.role)&&<button className="btn sm" onClick={()=>setPromoting({student:s})}><ArrowUpCircle size={14}/> {Number(s.grade)>=10?(s.boardPromoted?"Board ✓":"Promote to Board"):"Promote"}</button>}
+           {["principal","staff_manager"].includes(actor.role)&&<button className="btn sm danger" onClick={()=>setDeleting(s)}><Trash2 size={14}/> Delete</button>}</></div>
         </div>)}{!filtered.length&&<div className="panel empty">No students found</div>}</div>
         <Pager total={filtered.length} page={visiblePage} size={25} onChange={setPage}/>
        </>}
        {tab==="admissions"&&<>
         <div className="hmrs-admission-head">
          <div><h2 className="section-title">Approve Admission</h2><p className="muted text-xs">{toAsciiDigits(pendingAdmissionCount)} Pending · {toAsciiDigits(filteredAdmissions.length-pendingAdmissionCount)} অন্যান্য · মোট {toAsciiDigits(filteredAdmissions.length)}টি আবেদন</p>
-          {actor.role==="principal"&&<button type="button" className="btn sm danger mt-2" disabled={working} onClick={async()=>{
+          {["principal","staff_manager"].includes(actor.role)&&<button type="button" className="btn sm danger mt-2" disabled={working} onClick={async()=>{
             if(!confirm("স্থায়ীভাবে সব Reject করা আবেদন এবং যেসব শিক্ষার্থীর রেকর্ড মুছে ফেলা হয়েছে তাদের সংশ্লিষ্ট আবেদনও মুছে যাবে। এই কাজ ফিরিয়ে আনা যাবে না। চালিয়ে যাবেন?"))return;
             const result=await mutate("application.cleanup",{});
             if(result)setSuccess(toAsciiDigits(result.removed||0)+"টি বাতিল/মুছে-ফেলা শিক্ষার্থীর আবেদন স্থায়ীভাবে মুছে ফেলা হয়েছে।");
@@ -699,7 +700,7 @@ export default function DashboardPortal() {
          <button className={"btn "+(markMode==="grid"?"primary":"")} type="button" onClick={()=>setMarkMode("grid")}>Class Marks (Excel)</button>
          <button className={"btn "+(markMode==="individual"?"primary":"")} type="button" onClick={()=>setMarkMode("individual")}>Individual Result</button>
         </div>
-        {actor.role==="principal"&&<ResultPublishControls exams={exams} examId={examId}
+        {["principal","staff_manager"].includes(actor.role)&&<ResultPublishControls exams={exams} examId={examId}
          students={students} selectedStudent={selectedStudent} mode={markMode} request={request} mutate={mutate} working={working}
            onDelete={undefined} onPublicationChange={()=>setPublicationTick(t=>t+1)} onStatusChange={setIndividualPublished}/> }</div>
         {markMode==="grid"?<ResultEntryGrid exams={exams} examId={examId} onExamChange={changeExam}
@@ -736,9 +737,9 @@ export default function DashboardPortal() {
              <Input type="number" min="0" step="0.01" value={markScores[part.key]??""}
               onChange={v=>setMarkScores(o=>({...o,[part.key]:v===""?"":v}))}/></Field>)}
            </div>
-           {(actor.role==="principal"?individualPublished===true:!!exam.published)&&
+           {(["principal","staff_manager"].includes(actor.role)?individualPublished===true:!!exam.published)&&
             <p className="alert">This result is published, so marks are locked. Unpublish it first to make changes.</p>}
-           <button disabled={working||changingExam||(actor.role==="principal"?individualPublished!==false:!!exam.published)}
+           <button disabled={working||changingExam||(["principal","staff_manager"].includes(actor.role)?individualPublished!==false:!!exam.published)}
             className="btn primary mt-4" onClick={()=>mutate("marks.set",
             {studentId:chosen.id,examId,subjectId:markSubject,scores:markScores})}><Check size={15}/> Save Marks</button></>}
           </div>
@@ -755,9 +756,9 @@ export default function DashboardPortal() {
         </div>
         <div className="panel p-5"><h3 className="font-bold mb-3">Update Student Dues</h3><DuesEditor students={students} working={working} mutate={mutate}/></div>
         <div className="panel table-wrap"><table><thead><tr><th>Date</th><th>Class</th><th>Type</th><th>Description</th><th>Amount</th></tr></thead><tbody>{(data.ledger||[]).map(l=><tr key={l.id}><td>{toAsciiDigits(l.createdAt?.slice(0,10))}</td><td>{toAsciiDigits(l.grade)}</td><td>{l.type==="income"?"Income":"Expense"}</td><td>{l.description}</td><td>BDT  {toAsciiDigits(l.amount)}</td></tr>)}</tbody></table></div></>}
-       {tab==="notices"&&actor.role==="principal"&&<NoticeManager items={data.notices||[]} working={working} mutate={mutate}/>}
-       {tab==="certificates"&&actor.role==="principal"&&<CertificateManager students={students}/>}
-       {tab==="donors"&&actor.role==="principal"&&<><h2 className="section-title">স্থায়ী দাতা ও প্রতিষ্ঠাকালীন দাতা সদস্য</h2><p className="muted">দাতার নাম, পরিচিতি ও ছবি যোগ করুন। ছবি আপলোডের পর তথ্য সংরক্ষণ করুন।</p><div className="panel p-5 grid gap-4">
+       {tab==="notices"&&["principal","staff_manager"].includes(actor.role)&&<NoticeManager items={data.notices||[]} working={working} mutate={mutate}/>}
+       {tab==="certificates"&&["principal","staff_manager"].includes(actor.role)&&<CertificateManager students={students}/>}
+       {tab==="donors"&&["principal","staff_manager"].includes(actor.role)&&<><h2 className="section-title">স্থায়ী দাতা ও প্রতিষ্ঠাকালীন দাতা সদস্য</h2><p className="muted">দাতার নাম, পরিচিতি ও ছবি যোগ করুন। ছবি আপলোডের পর তথ্য সংরক্ষণ করুন।</p><div className="panel p-5 grid gap-4">
          <div className="flex flex-wrap gap-2"><button type="button" className="btn" disabled={working} onClick={()=>setDonors(old=>[...old,{id:crypto.randomUUID(),category:"স্থায়ী দাতা",name:"",description:"",photoUrl:""}])}><Plus size={16}/> স্থায়ী দাতা যোগ করুন</button><button type="button" className="btn" disabled={working} onClick={()=>setDonors(old=>[...old,{id:crypto.randomUUID(),category:"প্রতিষ্ঠাকালীন দাতা সদস্য",name:"",description:"",photoUrl:""}])}><Plus size={16}/> প্রতিষ্ঠাকালীন দাতা সদস্য যোগ করুন</button></div>
          {donors.map((donor,index)=><section className="rounded-xl border p-4 grid gap-3" key={donor.id||index}>
           <div className="flex items-center justify-between gap-2"><b>দাতা সদস্য {index+1}</b><button type="button" className="btn sm danger" disabled={working} onClick={()=>setDonors(old=>old.filter(item=>item.id!==donor.id))}><Trash2 size={14}/> বাদ দিন</button></div>
@@ -773,8 +774,8 @@ export default function DashboardPortal() {
          <button type="button" className="btn primary justify-self-start" disabled={working} onClick={()=>mutate("settings.update",{photoUrl:photo,photoUrl2:photo2,subtitle,...schoolProfiles,staffGeofenceLatitude:staffGeofenceForm.latitude,staffGeofenceLongitude:staffGeofenceForm.longitude,staffGeofenceRadiusMeters:staffGeofenceForm.radiusMeters,donors:donors.map(({id,category,name,description,photoUrl})=>({id,category,name,description,photoUrl}))})}>দাতা সদস্যদের তথ্য সংরক্ষণ</button>
         </div></>}
         
-       {tab==="accounts"&&<>{["principal","assistant_principal"].includes(actor.role)&&<AccountManager actor={actor} request={request} working={working} mutate={mutate} error={error}/>}<AccountPinReset/></>}
-       {tab==="settings"&&<><h2 className="section-title">Home Page Settings</h2>{actor.role==="principal"&&<SchoolSwitches key={JSON.stringify([data.settings?.admissionOpen,data.settings?.bannerEnabled,data.settings?.bannerText,data.settings?.bannerLinkText])} settings={data.settings} working={working} mutate={mutate}/>}<div className="panel p-6 grid gap-4">
+       {tab==="accounts"&&<>{["principal","assistant_principal","staff_manager"].includes(actor.role)&&<AccountManager actor={actor} request={request} working={working} mutate={mutate} error={error}/>}<AccountPinReset/></>}
+       {tab==="settings"&&<><h2 className="section-title">Home Page Settings</h2>{["principal","staff_manager"].includes(actor.role)&&<SchoolSwitches key={JSON.stringify([data.settings?.admissionOpen,data.settings?.bannerEnabled,data.settings?.bannerText,data.settings?.bannerLinkText])} settings={data.settings} working={working} mutate={mutate}/>}<div className="panel p-6 grid gap-4">
         <div className="alert">Upload a school photo to ImgBB and it will appear on the home page. Use only your school's own images.</div>
         <Field label="প্রথম ছবি আপলোড (JPG, PNG, WebP; সর্বোচ্চ ৩ MB)"><input ref={photoUploadInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setUploadFile(e.target.files?.[0]||null)}/></Field>
         <button className="btn justify-self-start" disabled={working||!uploadFile} onClick={()=>uploadSchoolPhoto("photoUrl")}><School size={15}/> প্রথম ছবি আপলোড</button>
@@ -835,7 +836,7 @@ export default function DashboardPortal() {
   {editing&&(editing.type==="student"||["principal","assistant_principal","staff_manager","class_teacher"].includes(actor.role))&&<PrincipalRecordEditor
    key={editing.type+":"+editing.item.id} type={editing.type} item={editing.item}
    working={working} error={error} onClose={()=>{setEditing(null);setError("")}}
-   canResetPin={actor.role==="principal"}
+   canResetPin={["principal","staff_manager"].includes(actor.role)}
    onSave={async (values,loginPin,resetPin,secondaryPin,removeSecondary)=>{
     const action=editing.type==="student"?"student.update":"application.update";
     const payload=editing.type==="student"?{studentId:editing.item.id,values}:{id:editing.item.id,values};
@@ -855,7 +856,7 @@ export default function DashboardPortal() {
     }
     setEditing(null);
    }}/>}
-  {actor.role==="principal"&&deleting&&<DeleteStudentModal key={deleting.id} student={deleting} working={working} error={error} onClose={()=>{setDeleting(null);setError("")}} onDelete={async()=>{
+  {["principal","staff_manager"].includes(actor.role)&&deleting&&<DeleteStudentModal key={deleting.id} student={deleting} working={working} error={error} onClose={()=>{setDeleting(null);setError("")}} onDelete={async()=>{
    if(await mutate("student.delete",{studentId:deleting.id,confirmed:true})){
     if(selectedStudent===deleting.id)chooseStudent("");
     setDeleting(null);
