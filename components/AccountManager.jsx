@@ -41,8 +41,7 @@ export default function AccountManager({actor,request,mutate,working,error}){
  const [modal,setModal]=useState(null),[values,setValues]=useState(empty),[localError,setLocalError]=useState("");
  const [photoBusy,setPhotoBusy]=useState(false);
  const [resetPin,setResetPin]=useState("");
- const [resetBusy,setResetBusy]=useState(false);\n const [assignmentGrade,setAssignmentGrade]=useState("6");\n const [assignmentGrade,setAssignmentGrade]=useState("6");
- useEffect(()=>{const timer=setTimeout(()=>{setDebounced(search.trim());setPage(1)},280);return()=>clearTimeout(timer)},[search]);
+ const [resetBusy,setResetBusy]=useState(false);\n const [assignmentGrade,setAssignmentGrade]=useState("6");\n useEffect(()=>{const timer=setTimeout(()=>{setDebounced(search.trim());setPage(1)},280);return()=>clearTimeout(timer)},[search]);
  useEffect(()=>{
   let active=true;setLoading(true);
   request("staff.accounts",{params:"page="+page+"&q="+encodeURIComponent(debounced)})
