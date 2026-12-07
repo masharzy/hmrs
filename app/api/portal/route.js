@@ -204,7 +204,9 @@ export async function GET(req) {
       const snap=await query.limit(5000).get();
       const allMarks=asDocs(snap).filter(m=>!scoped||Number(m.grade)===grade);
       const permitted=allMarks.filter(m=>canViewGrade(actor,m.grade)&&
-       (!Array.isArray(actor.teachingSubjects)||actor.teachingSubjects.includes(m.subjectId)));
+       (actor.subjectAssignments&&typeof actor.subjectAssignments==="object"&&!Array.isArray(actor.subjectAssignments)
+        ?Array.isArray(actor.subjectAssignments[String(m.grade)])&&actor.subjectAssignments[String(m.grade)].includes(m.subjectId)
+        :!Array.isArray(actor.teachingSubjects)||actor.teachingSubjects.includes(m.subjectId)));
       // GPA is computed using all actual subject marks, even when a teacher only
       // has permission to edit some subjects; no other subject scores are exposed.
       let gpaByStudent={};
