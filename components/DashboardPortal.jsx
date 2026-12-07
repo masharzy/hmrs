@@ -375,7 +375,7 @@ export default function DashboardPortal() {
    const key=(item.report?.gpa??-1)+"|"+(item.report?.total??-1);
    if(key!==previous){rank=index+1;previous=key;}
    const failed=(item.report?.rows||[]).filter(row=>row.status==="complete"&&!row.passed).length;
-   return {...item,meritPosition:item.report?.complete?rank:"—",failCode:failed>0?"F"+failed:"Grade Point",failedSubjects:failed};
+   return {...item,meritPosition:item.report?.complete?rank:"—",failCode:failed>0?"F"+failed:"Pass",failedSubjects:failed};
   });
  },[resultRows]);
 
