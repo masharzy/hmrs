@@ -180,7 +180,7 @@ export default function AccountManager({actor,request,mutate,working,error}){
      <div className="hmrs-teacher-grade-pickers">
        {!values.roles.some(r=>["assistant_principal","staff_manager"].includes(r))&&values.roles.includes("teacher")&&<Choices kind="classes" label="Teaching Classes"
         description="Select multiple classes" options={EN_CLASSES}
-        values={values.teachingClasses} onChange={v=>changed("teachingClasses",v)}/>}
+        values={values.teachingClasses} onChange={v=>{changed("teachingClasses",v);if(!v.includes(assignmentGrade))setAssignmentGrade(v[0]||"6")}}/>}
        {!values.roles.some(r=>["assistant_principal","staff_manager"].includes(r))&&values.roles.includes("class_teacher")&&<Choices kind="classes" label="Homeroom Classes"
         description="Choose responsible classes" options={EN_CLASSES}
         values={values.classTeacherClasses} onChange={v=>changed("classTeacherClasses",v)}/>}
