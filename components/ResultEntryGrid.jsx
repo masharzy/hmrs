@@ -132,12 +132,6 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
    .then(result=>{if(requested===examIdRef.current){setServerGpa(result.gpaByStudent||{});setPublishedIds(new Set(result.publishedIds||[]))}})
    .catch(()=>{});
  }
- const gpaTimer=useRef(null);
- function scheduleServerGpaRefresh(){
-  clearTimeout(gpaTimer.current);
-  gpaTimer.current=setTimeout(refreshServerGpa,15000);
- }
- useEffect(()=>()=>clearTimeout(gpaTimer.current),[]);
  // Re-check locks whenever a result is published or unpublished.
  useEffect(()=>{if(examId&&publicationTick)refreshServerGpa();
  // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -152,6 +146,7 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
    return;
   }
   savingRef.current=true;setSending(true);setSaved("");setError("");
+  const requestedSheet=examIdRef.current;
   let savedCount=0;
   try{
    for(let i=0;i<valid.ready.length;i+=50){
@@ -160,6 +155,9 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
     const result=await mutate("marks.batch",{examId,entries:batch});
     if(!result)throw Error("Network or validation error. Your edits are still here.");
     savedCount+=batch.length;
+    // The save response carries fresh GPA and rank for this class, computed from the
+    // changed students only, so no separate whole-sheet read is needed.
+    if(result.gpaByStudent&&requestedSheet===examIdRef.current)setServerGpa(old=>({...old,...result.gpaByStudent}));
     setSheet(old=>{
      const next=[...old];
      for(const item of batch){
@@ -175,11 +173,6 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
    }
    if(valid.invalid.length)setError(valid.invalid[0].reason);
    else setSaved("All changes saved");
-   // Teachers see a server-computed GPA (it needs subjects they cannot view);
-   // refresh it after saving so the GPA column is never stale.
-   // Trailing debounce: the server GPA read scans the exam's marks, so run it once
-   // after typing pauses instead of after every autosave.
-   if(savedCount)scheduleServerGpaRefresh();
   }catch(e){setError("Auto-save failed: "+e.message+" · Changes kept locally. Retry when ready.")}
   finally{
    savingRef.current=false;setSending(false);

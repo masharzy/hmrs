@@ -9,7 +9,7 @@ per 1,000 matches. Below, **N** is the number of marks documents in one exam
 
 | Rank | Path | Before (reads) | Change | After (reads) |
 | --- | --- | --- | --- | --- |
-| 1 | Marks grid autosave (`ResultEntryGrid` → `GET resource=marks&grade=`) | N + R + publications **after every autosave** (every ~0.9 s pause) | GPA refresh debounced to once, 15 s after typing stops; query filtered by `grade` | one class's marks + R, once per typing session |
+| 1 | Marks grid autosave (`ResultEntryGrid` → `GET resource=marks&grade=`) | N + R + publications **after every autosave** (every ~0.9 s pause) | The save response returns GPA and rank. The server re-reads only the changed students' marks for the exam and one class summary document (`markSummaries/{examId}_{grade}`) | changed students' marks + 1 (e.g. 1 cell → about 12 reads) |
 | 2 | Marks tab, choosing an exam | N (whole exam in `changeExam`) **plus** the grid's own load | Grid mode on the Marks tab no longer fetches the whole exam; Individual view and Exams tab still do | grid load only |
 | 3 | `dashboard.data` for Marks with an exam selected | up to 3,000 marks on each forced refresh | Whole-exam marks sent only with `marks=1` (Individual view) | 0 in grid mode |
 | 4 | Student/guardian results (`getPublishedStudentResults`) | per view: N for **every** published exam + class roster | Marks filtered to the student's class; class marks and roster cached 5 min per server instance, one load shared by concurrent requests | per class per instance, then 0 |
@@ -23,8 +23,12 @@ All new filters are equality or `in` on single fields, so no composite index is 
 
 ## Behaviour changes to know
 
-- GPA and rank in the marks grid update about 15 seconds after typing stops, not
-  after every autosave. Saved marks themselves still save within a second.
+- GPA and rank in the marks grid update with each autosave, from the save response.
+- `markSummaries` holds per-student totals, GPA, pass state and roll for ranking; no
+  marks or names. Opening the grid rebuilds it from the class's marks, so changes made
+  elsewhere (student edits, subject changes, imports) are picked up on the next open.
+  Saves only update the changed students' entries (`merge`), so two teachers saving
+  different students at once do not overwrite each other.
 - Home page notices, routines, photos and teachers can take up to one minute to
   show a change.
 - Class highs and rank on a student's result page can be up to 5 minutes old on a

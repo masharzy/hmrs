@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createTtlCache,gradeValues} from "../lib/ttl-cache.js";
+import {summaryEntry,gpaFromSummary,summaryId} from "../lib/mark-summary.js";
 
 const read=path=>readFileSync(path,"utf8");
 
@@ -38,7 +39,9 @@ test("marks register reads only the selected class and refreshes GPA once after 
  const route=read("app/api/portal/route.js");
  assert.match(route,/if\(scoped\)query=query\.where\("grade","in",gradeValues\(grade\)\)/);
  const grid=read("components/ResultEntryGrid.jsx");
- assert.doesNotMatch(grid,/if\(savedCount\)refreshServerGpa\(\)/,"no whole-sheet read after every autosave");
+ assert.doesNotMatch(grid,/refreshServerGpa\(\);?\s*\n?\s*\}catch/,"no whole-sheet read after autosave");
+ assert.doesNotMatch(grid,/if\(savedCount\)(refreshServerGpa|scheduleServerGpaRefresh)/);
+ assert.match(route,/where\("examId","==",examId\)\.where\("studentId","in",ids\)/,"saves read only the changed students' marks");
  const portal=read("components/DashboardPortal.jsx");
  assert.match(portal,/if\(tab==="marks"&&markMode==="grid"\)\{examSequence\.current\+\+/,"grid mode does not fetch the whole exam twice");
  assert.match(portal,/wantMarks\?"&marks=1":""/);
@@ -66,4 +69,22 @@ test("public data is CDN cached and the PIN account list loads on demand",()=>{
  const reset=read("components/AccountPinReset.jsx");
  assert.doesNotMatch(reset,/useEffect\(\(\)=>\{load\(\)\},\[\]\)/);
  assert.match(reset,/onFocus=\{loadOnce\}/);
+});
+
+test("class summary ranks the whole class and only returns students the teacher may see",()=>{
+ const report=(total,complete=true,passed=true)=>({total,complete,passed,gpa:passed?4:0,withoutFourthGpa:passed?4:0,rows:[]});
+ const students={
+  a:summaryEntry({grade:6,roll:1},report(500)),
+  b:summaryEntry({grade:6,roll:2},report(700)),
+  c:summaryEntry({grade:6,roll:3},report(600,true,false))
+ };
+ assert.equal(summaryId("exam1","6"),"exam1_6");
+ assert.equal(students.a.total,500);
+ assert.equal("scores" in students.a,false,"no marks are stored in the summary");
+ const all=gpaFromSummary({role:"principal"},students);
+ assert.deepEqual([all.b.rank,all.c.rank,all.a.rank],[1,2,3]);
+ assert.equal(all.c.meritRank,null,"failed students have no merit position");
+ assert.equal(all.a.meritRank,2);
+ const none=gpaFromSummary({role:"teacher",assignedClasses:[],teachingSubjects:[]},students);
+ assert.deepEqual(none,{});
 });
