@@ -36,7 +36,8 @@ test("principal editor shows Civics/Economics for humanities and keeps it on 4th
 test("marks sheet refreshes server GPA and ranking after auto-save for all staff",()=>{
  const grid=readFileSync("components/ResultEntryGrid.jsx","utf8");
  assert.match(grid,/function refreshServerGpa\(\)/);
- assert.match(grid,/if\(savedCount\)refreshServerGpa\(\);/);
+ assert.match(grid,/if\(savedCount\)scheduleServerGpaRefresh\(\);/);
+ assert.match(grid,/setTimeout\(refreshServerGpa,15000\)/,"GPA refresh is debounced, not run per autosave");
 });
 
 import {failedPartKeys,getSubjects} from "../lib/academic.js";

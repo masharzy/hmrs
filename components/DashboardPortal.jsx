@@ -161,6 +161,7 @@ export default function DashboardPortal() {
  // Published results are locked; the principal must unpublish before editing.
  const [publicationTick,setPublicationTick]=useState(0),[individualPublished,setIndividualPublished]=useState(null);
  const [markMode,setMarkMode]=useState("grid");
+ const markModeRef=useRef("grid");markModeRef.current=markMode;
  const [creatingExam,setCreatingExam]=useState(false),[editingExam,setEditingExam]=useState(null);
  const [selectedPublishedExam,setSelectedPublishedExam]=useState("");
  const [individualGrade,setIndividualGrade]=useState(""),[individualGroup,setIndividualGroup]=useState("");
@@ -213,7 +214,8 @@ export default function DashboardPortal() {
   const seq=++loadSequence.current;
   setLoadingSection(true);
   try{
-   const r=await request("dashboard.data",{params:"section="+encodeURIComponent(section)+"&date="+encodeURIComponent(chosenDate)+"&examId="+encodeURIComponent(chosenExam),signal:controller.signal});
+   const wantMarks=section==="marks"&&markModeRef.current==="individual";
+   const r=await request("dashboard.data",{params:"section="+encodeURIComponent(section)+"&date="+encodeURIComponent(chosenDate)+"&examId="+encodeURIComponent(chosenExam)+(wantMarks?"&marks=1":""),signal:controller.signal});
    if(loadSequence.current===seq){
     routeCache.current.set(key,{profile:r.profile,data:r.data});
     loadedRoutes.current.add(key);
@@ -400,11 +402,7 @@ export default function DashboardPortal() {
   }catch(e){if(seq===dateSequence.current)setError(e.message)}
   finally{if(seq===dateSequence.current)setChangingDate(false)}
  }
- async function changeExam(v){
-  setExamId(v);
-  setSelectedStudent("");setMarkSubject("");setMarkScores({});
-  const scope=examScopeGrade(exams.find(e=>e.id===v));
-  setIndividualGrade(scope?String(scope):"");setIndividualGroup("");
+ async function loadExamMarks(v){
   const seq=++examSequence.current;
   setChangingExam(true);
   setData(o=>({...o,marks:[]}));
@@ -417,6 +415,20 @@ export default function DashboardPortal() {
    routeCache.current.set(key,{...current,data:{...current?.data,students,exams,marks:m.items}});
   }catch(e){if(seq===examSequence.current)setError(e.message)}
   finally{if(seq===examSequence.current)setChangingExam(false)}
+ }
+ async function changeExam(v){
+  setExamId(v);
+  setSelectedStudent("");setMarkSubject("");setMarkScores({});
+  const scope=examScopeGrade(exams.find(e=>e.id===v));
+  setIndividualGrade(scope?String(scope):"");setIndividualGroup("");
+  // On the Marks tab the class grid loads its own class-scoped marks; fetching the
+  // whole exam here as well doubled the reads. The Exams tab and Individual view still need it.
+  if(tab==="marks"&&markMode==="grid"){examSequence.current++;setData(o=>({...o,marks:[]}));return}
+  await loadExamMarks(v);
+ }
+ function switchMarkMode(mode){
+  setMarkMode(mode);
+  if(mode==="individual"&&examId)loadExamMarks(examId);
  }
  function chooseStudent(id){
   setSelectedStudent(id);setMarkSubject("");setMarkScores({});
@@ -697,8 +709,8 @@ export default function DashboardPortal() {
        {printingAllMarksheets&&<div className="hmrs-print-all-container">{rankedResults.map(item=><div className="hmrs-print-a4-page" key={item.student.id}><StudentResultCard isAdmin boardPromoted={!!item.student.boardPromoted} exam={exam} result={item.report} marks={item.scores} metrics={null} onPrint={()=>{}}/></div>)}</div>}
         {tab==="marks"&&<>
         <div className="hmrs-marks-toolbar"><div className="hmrs-marks-mode" role="group" aria-label="Marks entry mode">
-         <button className={"btn "+(markMode==="grid"?"primary":"")} type="button" onClick={()=>setMarkMode("grid")}>Class Marks (Excel)</button>
-         <button className={"btn "+(markMode==="individual"?"primary":"")} type="button" onClick={()=>setMarkMode("individual")}>Individual Result</button>
+         <button className={"btn "+(markMode==="grid"?"primary":"")} type="button" onClick={()=>switchMarkMode("grid")}>Class Marks (Excel)</button>
+         <button className={"btn "+(markMode==="individual"?"primary":"")} type="button" onClick={()=>switchMarkMode("individual")}>Individual Result</button>
         </div>
         {["principal","staff_manager"].includes(actor.role)&&<ResultPublishControls exams={exams} examId={examId}
          students={students} selectedStudent={selectedStudent} mode={markMode} request={request} mutate={mutate} working={working}

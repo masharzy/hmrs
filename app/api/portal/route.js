@@ -10,6 +10,7 @@ import { sendPrincipalWhatsApp } from "../../../lib/whatsapp-messaging.js";
 import { getSubjects, getStudentSubjects, fourthSubjectSelection, selectedFourthSubject } from "../../../lib/academic";
 import { getDashboardData, getDashboardSummary } from "../../../lib/dashboard-data";
 import { normalizeRoutine } from "../../../lib/routines.js";
+import { gradeValues } from "../../../lib/ttl-cache.js";
 import { actorFrom, canAccessClass, classKey, cleanText, fail, handleError, json, needRole, studentKey, validGrade, verifyOrigin } from "../../../lib/server-auth";
 import { sameStudentRoll } from "../../../lib/school-identity.js";
 import {incompleteStudentFields} from "../../../lib/selection-import.js";
@@ -94,7 +95,8 @@ export async function GET(req) {
       const result = await getDashboardData(actor,{
         section:u.searchParams.get("section")||"overview",
         date:u.searchParams.get("date")||undefined,
-        examId:u.searchParams.get("examId")||""
+        examId:u.searchParams.get("examId")||"",
+        includeMarks:u.searchParams.get("marks")==="1"
       });
       return json({actor,...result});
     }
@@ -200,7 +202,10 @@ export async function GET(req) {
       if(gradeValue && !validGrade(gradeValue))return fail("সঠিক শ্রেণি নির্বাচন করুন");
       const scoped=!!gradeValue;
       const grade=scoped?parseBanglaNumber(gradeValue):null;
-      const query=store.collection("marks").where("examId","==",examId);
+      // Equality filters on two fields need no composite index. Without the grade
+      // filter every class's marks for the exam were billed on each request.
+      let query=store.collection("marks").where("examId","==",examId);
+      if(scoped)query=query.where("grade","in",gradeValues(grade));
       const snap=await query.limit(5000).get();
       const allMarks=asDocs(snap).filter(m=>!scoped||Number(m.grade)===grade);
       const permitted=allMarks.filter(m=>canViewGrade(actor,m.grade)&&

@@ -1,8 +1,15 @@
 import { db } from "../../../lib/firebase-admin";
-import { json } from "../../../lib/server-auth";
 import { publicTeachers } from "../../../lib/public-staff.js";
 
 export const dynamic = "force-dynamic";
+
+// Public, non-personal data. Let Vercel's CDN serve it for a minute (and a stale
+// copy while it refreshes) so visitors and bots do not each trigger Firestore reads.
+// Edits by the principal appear on the home page within about a minute.
+const PUBLIC_CACHE = "public, max-age=0, s-maxage=60, stale-while-revalidate=300";
+const cached = data => Response.json(data, { headers: { "Cache-Control": PUBLIC_CACHE } });
+// A failure response must not be cached, so the next request retries Firestore.
+const uncached = data => Response.json(data, { headers: { "Cache-Control": "no-store" } });
 
 export async function GET() {
   try {
@@ -27,8 +34,10 @@ export async function GET() {
     const teachers = teachersResult.status === "fulfilled"
       ? publicTeachers(teachersResult.value.docs.map(d => d.data()))
       : [];
-    return json({ notices, settings, routines, teachers, ...(settingsResult.status === "rejected" ? { setupRequired: true } : {}) });
+    const body = { notices, settings, routines, teachers, ...(settingsResult.status === "rejected" ? { setupRequired: true } : {}) };
+    const failed = [noticeResult, settingsResult, routinesResult, teachersResult].some(r => r.status === "rejected");
+    return failed ? uncached(body) : cached(body);
   } catch {
-    return json({ notices: [], settings: {}, routines: [], teachers: [], setupRequired: true });
+    return uncached({ notices: [], settings: {}, routines: [], teachers: [], setupRequired: true });
   }
 }
