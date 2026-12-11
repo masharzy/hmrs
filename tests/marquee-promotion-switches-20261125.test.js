@@ -16,7 +16,8 @@ test("banner and admission can be switched off by the principal; defaults stay o
   assert.match(bar, /bannerEnabled !== false/);
   assert.match(bar, /admissionOpen !== false/);
   const api = read("app/api/portal/route.js");
-  assert.match(api, /action === "settings\.switches"[\s\S]{0,80}needRole\(actor, \["principal"\]\)/);
+  // Staff managers have the principal's administrative permissions (#94-era change).
+  assert.match(api, /action === "settings\.switches"[\s\S]{0,80}needRole\(actor,\["principal","staff_manager"\]\)/);
   assert.match(read("app/api/admissions/route.js"), /admissionOpen===false/);
   assert.match(read("app/admission/page.jsx"), /admissionOpen===false/);
 });
@@ -24,7 +25,7 @@ test("student promotion is principal-only and skips class 10", () => {
   const api = read("app/api/portal/route.js");
   const i = api.indexOf('action === "student.promote"');
   assert.ok(i > 0);
-  assert.match(api.slice(i, i + 300), /needRole\(actor, \["principal"\]\)/);
+  assert.match(api.slice(i, i + 300), /needRole\(actor,\["principal","staff_manager"\]\)/);
   assert.match(api.slice(i, i + 4000), /grade >= 10/);
   assert.match(read("components/DashboardPortal.jsx"), /<StudentPromotion/);
 });

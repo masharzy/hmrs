@@ -53,7 +53,7 @@ test("dashboard navigation preserves Bengali labels and English academic control
  const student=source("components/DashboardStudentHome.jsx");
  assert.match(shell,/Back to Website/);assert.match(shell,/Navigation/);
  assert.match(portal,/Admission Approvals/);assert.match(portal,/নিজের PIN পরিবর্তন/);
- assert.match(overview,/Total Students/);
+ assert.match(overview,/Active Students/);
  assert.match(teacher,/Add Teacher/);
  assert.match(teacher,/কর্মীর ভূমিকা/);
  assert.match(student,/Student Profile/);

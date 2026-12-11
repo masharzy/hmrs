@@ -55,7 +55,7 @@ test("summary is wired to the marks page filters, principal only, printable in c
  assert.match(grid,/<option value="all">All classes<\/option>/);
  assert.match(grid,/actor\?\.role==="principal"&&<button type="button" className="btn sm primary hmrs-summary-btn"/);
  const api=readFileSync("app/api/portal/route.js","utf8");
- assert.match(api,/resource==="result\.summary"[\s\S]{0,80}needRole\(actor,\["principal"\]\)/);
+ assert.match(api,/resource==="result\.summary"[\s\S]{0,80}needRole\(actor,\["principal","staff_manager"\]\)/);
  const comp=readFileSync("components/ResultSummary.jsx","utf8");
  assert.doesNotMatch(comp,/অন্তত একটি|আলাদা \(একজন/);
  assert.match(comp,/GPA 4\+/);

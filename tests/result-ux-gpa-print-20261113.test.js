@@ -45,7 +45,7 @@ test("publish button is conditional on exam status, and soft delete is principal
  assert.match(ui,/Unpublish All Results/);
  assert.match(ui,/Remove Exam/);
  assert.match(api,/action==="exam.delete"/);
- assert.match(api,/needRole\(actor,\["principal"\]\)/);
+ assert.match(api,/action==="exam\.delete"[\s\S]{0,120}needRole\(actor,\["principal","staff_manager"\]\)/);
  assert.match(api,/deleted:true,published:false/);
  assert.match(api,/result.publication/);
 });

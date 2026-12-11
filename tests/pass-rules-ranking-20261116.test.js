@@ -8,23 +8,25 @@ import {reportPaperRows} from "../lib/report-paper-rows.js";
 const sub=(grade,id,group)=>getSubjects(grade,group).find(s=>s.id===id);
 const full=s=>Object.fromEntries(s.parts.map(p=>[p.key,p.max]));
 
-test("class 6-8 theory subjects pass written and MCQ separately (70/23, 30/10)",()=>{
+// Since #97, classes 6-8 pass a subject on 33% of its total; part minimums still
+// exist (shown on the sheet) but do not decide the pass.
+test("class 6-8 theory subjects pass on 33% overall (#97)",()=>{
  for(const id of ["math","science","bgs","religion"]){
   const s=sub(7,id);
   assert.deepEqual(s.parts.map(p=>[p.key,p.max,p.pass]),[["cq",70,23],["mcq",30,10]]);
-  assert.equal(evaluateSubject(s,{cq:60,mcq:9}).passed,false,id+" MCQ below 10 fails");
-  assert.equal(evaluateSubject(s,{cq:22,mcq:30}).passed,false,id+" written below 23 fails");
-  assert.equal(evaluateSubject(s,{cq:23,mcq:10}).passed,true,id+" minimums pass");
+  assert.equal(evaluateSubject(s,{cq:60,mcq:9}).passed,true,id+" 69% passes despite MCQ below 10");
+  assert.equal(evaluateSubject(s,{cq:22,mcq:30}).passed,true,id+" 52% passes despite written below 23");
+  assert.equal(evaluateSubject(s,{cq:23,mcq:10}).passed,true,id+" 33% passes");
+  assert.equal(evaluateSubject(s,{cq:22,mcq:10}).passed,false,id+" 32% fails");
  }
 });
 
-test("class 6-8 Bangla: written and MCQ pass across both papers (105→35, 45→15)",()=>{
+test("class 6-8 Bangla passes on 33% of both papers together (50/150)",()=>{
  const s=sub(6,"bangla");
  assert.equal(s.max,150);
- // 2nd-paper MCQ alone below its share is fine when the combined MCQ is 15+.
- assert.equal(evaluateSubject(s,{firstCq:30,firstMcq:13,secondCq:5,secondMcq:2}).passed,true);
- assert.equal(evaluateSubject(s,{firstCq:30,firstMcq:12,secondCq:5,secondMcq:2}).passed,false,"MCQ 14/45 fails");
- assert.equal(evaluateSubject(s,{firstCq:30,firstMcq:20,secondCq:4,secondMcq:5}).passed,false,"written 34/105 fails");
+ assert.equal(evaluateSubject(s,{firstCq:30,firstMcq:13,secondCq:5,secondMcq:2}).passed,true,"50/150 passes");
+ assert.equal(evaluateSubject(s,{firstCq:30,firstMcq:12,secondCq:5,secondMcq:2}).passed,false,"49/150 fails");
+ assert.equal(evaluateSubject(s,{firstCq:30,firstMcq:20,secondCq:4,secondMcq:5}).passed,true,"written 34/105 passes on 59/150 overall");
 });
 
 test("class 9-10 Bangla keeps combined 46/140 written and 20/60 MCQ",()=>{
@@ -48,7 +50,9 @@ test("practical subjects and ICT pass every component separately",()=>{
  assert.deepEqual(ict910.parts.map(p=>[p.key,p.max,p.pass]),[["mcq",25,8],["practical",25,8]]);
  const ict68=sub(6,"ict");
  assert.deepEqual(ict68.parts.map(p=>[p.key,p.max,p.pass]),[["cq",10,3],["mcq",15,5],["practical",25,8]]);
- assert.equal(evaluateSubject(ict68,{cq:2,mcq:15,practical:25}).passed,false);
+ // Classes 6-8 use the 33% overall rule (#97); classes 9-10 still check every component.
+ assert.equal(evaluateSubject(ict68,{cq:2,mcq:15,practical:25}).passed,true);
+ assert.equal(evaluateSubject(ict68,{cq:2,mcq:4,practical:10}).passed,false,"16/50 fails");
 });
 
 test("old class 6-8 single totals stay calculable and are shown as legacy",()=>{
@@ -69,8 +73,9 @@ test("old class 6-8 single totals stay calculable and are shown as legacy",()=>{
 });
 
 const kid=(id,roll)=>({id,roll,grade:7,name:id});
+// fail: maths far below 33% (class 7 passes a subject on 33% overall since #97).
 const marksFor=(studentId,scale=1,fail=false)=>getSubjects(7).map(s=>({studentId,subjectId:s.id,
- scores:Object.fromEntries(s.parts.map(p=>[p.key,fail&&s.id==="math"&&p.key==="mcq"?0:Math.round(p.max*scale)]))}));
+ scores:Object.fromEntries(s.parts.map(p=>[p.key,fail&&s.id==="math"?Math.round(p.max*0.1):Math.round(p.max*scale)]))}));
 
 test("ranking is by total marks; ties keep smaller roll first; positions sequential",()=>{
  const a=kid("a",1),b=kid("b",3),c=kid("c",2);
@@ -83,7 +88,7 @@ test("ranking is by total marks; ties keep smaller roll first; positions sequent
 
 test("failed students keep an overall position but have no merit position",()=>{
  const top=kid("top",5),failer=kid("failer",1),low=kid("low",2);
- // failer has high total but 0 in maths MCQ → fails overall.
+ // failer has a high total but fails maths → fails overall.
  const marks=[...marksFor("top",0.95),...marksFor("failer",0.9,true),...marksFor("low",0.5)];
  const all=[top,failer,low];
  const f=buildClassResultMetrics(failer,all,marks);

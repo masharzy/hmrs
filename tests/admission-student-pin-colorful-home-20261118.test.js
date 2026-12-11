@@ -55,11 +55,12 @@ test("approver no longer invents or sees the student's PIN",()=>{
  const portal=read("app/api/portal/route.js");
  const dashboard=read("components/DashboardPortal.jsx");
  const data=read("lib/dashboard-data.js");
- assert.match(portal,/const applicantPin=appNow\.data\(\)\?\.studentPinCredential/);
+ assert.match(portal,/const applicantPin=suppliedPin\?approvalCredential:appNow\.data\(\)\?\.studentPinCredential/);
  assert.match(portal,/tx\.create\(credentialRef,\{\.\.\.applicantPin,phone,createdAt:at\}\)/);
  assert.match(portal,/studentPinCredential:FieldValue\.delete\(\)/);
  assert.doesNotMatch(dashboard,/onChange=\{setPin\}\/\>/);
- assert.match(dashboard,/item\.pinConfigured\?"Student PIN set during admission"/);
+ // The approver may set a new PIN (optional when the applicant already chose one), but never sees the stored one.
+ assert.match(dashboard,/const pinReady=item\.pinConfigured\|\|\/\^\\d\{5\}\$\/\.test\(pin\)/);
  assert.match(data,/studentPinCredential,\.\.\.value/);
  assert.match(portal,/studentPinCredential, \.\.\.data/);
 });
@@ -70,7 +71,9 @@ test("home features five colorful compact cards and dedicated notice board",()=>
  assert.match(home,/hmrs-home-quick-card/);
  assert.match(home,/href:"\/login\/student"/);
  assert.match(home,/href:"\/admission"/);
- assert.match(home,/<NoticeBoard full\/>/);
+ // Notices moved off the home page to their own page (#47); home links to it.
+ assert.match(home,/href="\/notices"/);
+ assert.match(read("app/notices/page.jsx"),/<NoticeBoard full\/>/);
  assert.match(styles,/hmrs-home-quick-4/);
  assert.match(styles,/@media\(max-width:600px\)/);
 });

@@ -70,7 +70,7 @@ test("accounts only return teachers and are paginated on server",()=>{
  assert.match(portal,/<AccountManager actor=\{actor\} request=\{request\}/);
 });
 test("teacher can edit student and admissions offer grade/group filter",()=>{
- assert.match(api,/needRole\(actor, \["principal","teacher","class_teacher"\]\)/);
+ assert.match(api,/needRole\(actor,\["principal","teacher","class_teacher","staff_manager"\]\)/);
  assert.match(portal,/editing\.type==="student"/);
  assert.match(portal,/admissionGrade/);
  assert.match(portal,/admissionGroup/);

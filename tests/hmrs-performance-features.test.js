@@ -16,10 +16,9 @@ test("dashboard API authorizes students before its staff-only resource guard",()
 });
 
 test("attendance caches by date while marks route stays mounted across exam selection",()=>{
- assert.match(portal,/section==="attendance"\?"attendance:"\+date/);
+ assert.match(portal,/\["attendance","staff-attendance","staff-leave"\]\.includes\(section\)\?section\+":"\+date:section/);
  assert.doesNotMatch(portal,/section==="marks"\?"marks:"\+\(examId\|\|"none"\)/);
- assert.match(portal,/section==="attendance"\?"attendance:"\+date:section/);
- assert.match(portal,/routeCache\.current\.set\(key,\{\.\.\.current,data:/);
+ assert.match(portal,/putRoute\(key,\{\.\.\.current,data:/);
  assert.doesNotMatch(portal,/data\.attendance\?\.find\(a=>a\.studentId===s\.id\)/);
  assert.match(portal,/attendanceByStudent=useMemo/);
 });
@@ -27,7 +26,7 @@ test("attendance caches by date while marks route stays mounted across exam sele
 test("native-history nav supports all direct dashboard routes including profile",()=>{
  assert.match(shell,/window\.history\.pushState/);
  assert.match(shell,/"results","profile"\]/);
- assert.match(read("app/dashboard/[section]/page.jsx"),/"results","profile"\]/);
+ assert.match(read("app/dashboard/[section]/page.jsx"),/"results","profile"(,"certificates")?\]/);
 });
 
 test("routine and notice save responses enable local cache updates",()=>{

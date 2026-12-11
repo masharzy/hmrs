@@ -58,8 +58,9 @@ test("Exams and Marks are distinct routes with exam edit/delete and protected sc
  const portal=read("components/DashboardPortal.jsx"),manager=read("components/ExamManager.jsx");
  const api=read("app/api/portal/route.js"),data=read("lib/dashboard-data.js");
  const route=read("app/dashboard/[section]/page.jsx");
- assert.match(portal,/"exams","Exams"/);
- assert.match(portal,/"marks","Marks"/);
+ // Renamed in #77: Exams → Results, Marks → Input Results.
+ assert.match(portal,/"exams","Results"/);
+ assert.match(portal,/"marks","Input Results"/);
  assert.match(route,/"exams"/);
  assert.match(data,/if\(section==="exams"\)/);
  assert.match(manager,/Edit<\/button>/);
@@ -70,7 +71,7 @@ test("Exams and Marks are distinct routes with exam edit/delete and protected sc
 });
 test("exam selection refreshes only sheet and never collapses the whole dashboard page",()=>{
  const grid=read("components/ResultEntryGrid.jsx"),portal=read("components/DashboardPortal.jsx");
- assert.match(portal,/section==="attendance"\?"attendance:"\+date:section;/);
+ assert.match(portal,/\["attendance","staff-attendance","staff-leave"\]\.includes\(section\)\?section\+":"\+date:section;/);
  assert.match(grid,/hmrs-grid-refresh/);
  assert.doesNotMatch(grid,/:loading\?<p role="status" className="empty">Loading marks/);
  assert.match(grid,/disabled=\{locked\|\|loading(\|\|isLocked\(student\))?\}/);
@@ -88,7 +89,8 @@ test("Routines are absent from home and dashboard; notice section remains",()=>{
  const home=read("app/page.jsx"),header=read("components/SiteHeader.jsx");
  const portal=read("components/DashboardPortal.jsx"),shell=read("components/DashboardShell.jsx");
  assert.doesNotMatch(home,/<RoutineBoard/);
- assert.match(home,/<NoticeBoard full/);
+ assert.match(home,/href="\/notices"/);
+ assert.match(read("app/notices/page.jsx"),/<NoticeBoard full/);
  assert.doesNotMatch(header,/"\/#routines"/);
  assert.doesNotMatch(shell,/,"routines",/);
  assert.doesNotMatch(portal,/\["routines","Routines"/);
