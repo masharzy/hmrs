@@ -182,3 +182,26 @@ Deploy with `firebase deploy --only firestore:indexes` or create them in the con
 | Autosave request (any number of cells) | 1 | 1 per cell |
 | Open a class / sync, nothing changed | user + 5 versions + exam + gate + summary + 1 | 0 |
 | Same, with changes | the above + changed marks | 1 (summary) |
+
+## Slowness, 11 December 2026
+
+Measured on hmrshs.vercel.app from Bangladesh:
+
+- `x-vercel-id: bom1::iad1` — requests enter at Mumbai but the functions run in
+  **Washington DC (iad1)**, while Firestore is in **Singapore (asia-southeast1)**.
+  Every Firestore call crossed the Pacific (~200+ ms), several per request.
+- `/api/public` took **10–11 s** and returned `setupRequired`: the daily read quota
+  was exhausted, and the Firestore client retries quota errors for ~10 s before
+  failing. Failures were not cached, so every page view waited.
+
+Fixes:
+
+- `vercel.json`: functions run in `sin1` (Singapore), next to Firestore and close
+  to Bangladesh.
+- `/api/public`: CDN keeps the last good copy for up to a day
+  (`stale-while-revalidate=86400`); failures are 503 and not cached, so the CDN
+  keeps serving the last good copy; each Firestore call gives up after 4 s.
+- `/api/portal` GET answers within 8 s (503) instead of waiting on retries; the
+  dashboard keeps showing its cached data.
+- Reads skip the token-revocation round trip (`verifyIdToken(token, false)` for
+  GET); the user document read still rejects deactivated accounts. Writes keep it.

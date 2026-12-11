@@ -3,22 +3,26 @@ import { publicTeachers } from "../../../lib/public-staff.js";
 
 export const dynamic = "force-dynamic";
 
-// Public, non-personal data. Let Vercel's CDN serve it for a minute (and a stale
-// copy while it refreshes) so visitors and bots do not each trigger Firestore reads.
-// Edits by the principal appear on the home page within about a minute.
-const PUBLIC_CACHE = "public, max-age=0, s-maxage=60, stale-while-revalidate=300";
+// Public, non-personal data. Vercel's CDN serves it for a minute, then keeps serving
+// the last good copy (for up to a day) while it refreshes in the background, so
+// visitors never wait for Firestore and the home page stays up if Firestore is slow,
+// down or over quota. Edits by the principal appear within about a minute.
+const PUBLIC_CACHE = "public, max-age=0, s-maxage=60, stale-while-revalidate=86400";
 const cached = data => Response.json(data, { headers: { "Cache-Control": PUBLIC_CACHE } });
-// A failure response must not be cached, so the next request retries Firestore.
-const uncached = data => Response.json(data, { headers: { "Cache-Control": "no-store" } });
+// Failures are 503 and never cached, so the CDN keeps its last good copy.
+const unavailable = data => Response.json(data, { status: 503, headers: { "Cache-Control": "no-store" } });
+// Firestore retries quota and network errors for a long time; give up after 4 s.
+const within = (promise, ms = 4000) => Promise.race([promise,
+  new Promise((_, reject) => setTimeout(() => reject(Error("Firestore timeout")), ms))]);
 
 export async function GET() {
   try {
     // A failed notices query must not hide an otherwise available hero photo.
     const [noticeResult, settingsResult, routinesResult, teachersResult] = await Promise.allSettled([
-      db().collection("notices").orderBy("createdAt", "desc").limit(100).get(),
-      db().collection("settings").doc("school").get(),
-      db().collection("routines").orderBy("updatedAt", "desc").limit(30).get(),
-      db().collection("users").where("role", "in", ["principal", "assistant_principal", "staff_manager", "teacher", "class_teacher"]).limit(150).get()
+      within(db().collection("notices").orderBy("createdAt", "desc").limit(100).get()),
+      within(db().collection("settings").doc("school").get()),
+      within(db().collection("routines").orderBy("updatedAt", "desc").limit(30).get()),
+      within(db().collection("users").where("role", "in", ["principal", "assistant_principal", "staff_manager", "teacher", "class_teacher"]).limit(150).get())
     ]);
     const notices = noticeResult.status === "fulfilled"
       ? noticeResult.value.docs.map(d => ({ id: d.id, ...d.data() })).filter(n => n.published)
@@ -36,8 +40,8 @@ export async function GET() {
       : [];
     const body = { notices, settings, routines, teachers, ...(settingsResult.status === "rejected" ? { setupRequired: true } : {}) };
     const failed = [noticeResult, settingsResult, routinesResult, teachersResult].some(r => r.status === "rejected");
-    return failed ? uncached(body) : cached(body);
+    return failed ? unavailable(body) : cached(body);
   } catch {
-    return uncached({ notices: [], settings: {}, routines: [], teachers: [], setupRequired: true });
+    return unavailable({ notices: [], settings: {}, routines: [], teachers: [], setupRequired: true });
   }
 }

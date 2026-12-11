@@ -120,7 +120,17 @@ async function studentFor(actor, id) {
   return student;
 }
 
+// Firestore retries quota and network errors for a long time. Answer within 8 s so the
+// dashboard can keep showing its cached data and say what happened.
+const GET_DEADLINE_MS=8000;
 export async function GET(req) {
+  let timer;
+  const deadline=new Promise(resolve=>{timer=setTimeout(()=>resolve(
+    fail("ডাটাবেস এই মুহূর্তে সাড়া দিচ্ছে না। কিছুক্ষণ পরে আবার চেষ্টা করুন।",503)),GET_DEADLINE_MS)});
+  try{return await Promise.race([handleGet(req),deadline])}
+  finally{clearTimeout(timer)}
+}
+async function handleGet(req) {
   try {
     const actor = await actorFrom(req);
     const u = new URL(req.url);

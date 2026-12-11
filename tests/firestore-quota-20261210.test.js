@@ -63,8 +63,8 @@ test("overview uses aggregate counts and scoped attendance reads",()=>{
 
 test("public data is CDN cached and the PIN account list loads on demand",()=>{
  const api=read("app/api/public/route.js");
- assert.match(api,/s-maxage=60, stale-while-revalidate=300/);
- assert.match(api,/return failed \? uncached\(body\) : cached\(body\)/,"errors are never cached");
+ assert.match(api,/s-maxage=60, stale-while-revalidate=86400/);
+ assert.match(api,/return failed \? unavailable\(body\) : cached\(body\)/,"errors are never cached");
  assert.doesNotMatch(read("lib/public-client.js"),/cache:"no-store"/);
  const reset=read("components/AccountPinReset.jsx");
  assert.doesNotMatch(reset,/useEffect\(\(\)=>\{load\(\)\},\[\]\)/);
@@ -104,4 +104,14 @@ test("a save reads the class summary instead of the class marks, and sheets are 
  const grid=read("components/ResultEntryGrid.jsx");
  assert.match(grid,/cacheGet\(key\)/);
  assert.match(read("components/DashboardPortal.jsx"),/const ckey=examCacheKey\(v\),cached=v\?await cacheGet\(ckey\):null/);
+});
+
+test("functions run next to Firestore, and slow Firestore cannot hang pages",()=>{
+ assert.deepEqual(JSON.parse(read("vercel.json")).regions,["sin1"],"Firestore is in asia-southeast1 (Singapore)");
+ const api=read("app/api/public/route.js");
+ assert.match(api,/status: 503/,"failures keep the CDN's last good copy");
+ assert.match(api,/within\(db\(\)\.collection\("settings"\)/);
+ const portal=read("app/api/portal/route.js");
+ assert.match(portal,/Promise\.race\(\[handleGet\(req\),deadline\]\)/);
+ assert.match(read("lib/server-auth.js"),/verifyIdToken\(token, req\.method !== "GET"\)/);
 });
