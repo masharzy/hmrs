@@ -2,9 +2,11 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // School data is served by authenticated Next.js server routes; the Firebase
-    // Admin SDK bypasses these rules and the API checks roles. Browsers read only:
-    //  - dataVersions/feed: random tokens that tell open screens what changed
-    //    (realtime); it holds no school data.
+    // Admin SDK bypasses these rules and the API checks roles: marks entry, notices
+    // (public, via /api/public), admissions and everything else go through the
+    // server, so these rules do not affect them. Browsers read only:
+    //  - dataVersions/feed and dataVersions/attendance: random tokens that tell open
+    //    screens what changed (realtime); they hold no school data.
     //  - marks, for principal / assistant principal / staff manager accounts, so
     //    their marks sheets update live as teachers enter marks.
     function account() {
@@ -14,8 +16,8 @@ service cloud.firestore {
       return request.auth != null && account().active == true &&
         account().role in ["principal", "assistant_principal", "staff_manager"];
     }
-    match /dataVersions/feed {
-      allow read: if request.auth != null;
+    match /dataVersions/{feedName} {
+      allow get: if request.auth != null && feedName in ["feed", "attendance"];
     }
     match /marks/{markId} {
       allow read: if leadership();

@@ -77,17 +77,19 @@ test("the autosave endpoint writes marks only and reads only the gate",()=>{
  assert.match(read("firestore.indexes.json"),/"updatedAt"/);
 });
 
-test("realtime: one feed document, readable by signed-in users only; marks for leadership",()=>{
+test("realtime: feed documents readable by signed-in users only; marks for leadership",()=>{
  const rules=read("firestore.rules");
- assert.match(rules,/match \/dataVersions\/feed \{\s*allow read: if request\.auth != null;/);
+ assert.match(rules,/match \/dataVersions\/\{feedName\} \{\s*allow get: if request\.auth != null && feedName in \["feed", "attendance"\];/);
  assert.match(rules,/match \/marks\/\{markId\} \{\s*allow read: if leadership\(\);/);
  assert.match(rules,/match \/\{document=\*\*\} \{\s*allow read, write: if false;/);
  assert.doesNotMatch(rules,/allow write: if (?!false)/);
  const versions=read("lib/data-versions.js");
- assert.match(versions,/feedRef\(store\)\.set\(\{v:/,"a change is one write to the feed");
- assert.match(read("lib/realtime-feed.js"),/onSnapshot\(doc\(db, "dataVersions", "feed"\)/);
+ assert.match(versions,/batch\.set\(collection\(store\)\.doc\(name\),\{v,at\},\{merge:true\}\)/,"a change is one write per feed document");
+ assert.match(read("lib/realtime-feed.js"),/onSnapshot\(doc\(db, "dataVersions", name\)/);
+ assert.match(read("lib/data-versions.js"),/const docFor=key=>key\.startsWith\("att~"\)\?"attendance":"feed";/);
  const portal=read("components/DashboardPortal.jsx");
- assert.match(portal,/subscribeFeed\(feed=>/);
+ assert.match(portal,/subscribeFeed\(feed=>onFeedChange\(feed,false\),"feed"\)/);
+ assert.match(portal,/subscribeFeed\(feed=>onFeedChange\(feed,true\),"attendance"\)/,"attendance feed only where attendance is shown");
  assert.match(portal,/function mergeDelta\(cached,r,now\)/);
  assert.match(read("app/api/portal/route.js"),/where\("date","==",options\.date\)\.where\("updatedAt",">",since\)/,"attendance sends only changed records");
  assert.match(read("components/ResultEntryGrid.jsx"),/where\("updatedAt",">",since\)\),snap=>/);

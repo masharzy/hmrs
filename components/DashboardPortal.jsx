@@ -290,34 +290,45 @@ export default function DashboardPortal() {
  // Realtime: when the feed says data behind the open section changed, revalidate it
  // (only that data is fetched again). Sections opened later revalidate on open.
  const screenRef=useRef({});screenRef.current={tab,date,examId};
+ const revalidateTimer=useRef(null);
+ function revalidateCurrent(){
+  clearTimeout(revalidateTimer.current);
+  revalidateTimer.current=setTimeout(()=>{
+   const {tab:t,date:d,examId:e}=screenRef.current;
+   const key=routeKey(t,d,e),entry=routeCache.current.get(key);
+   if(!entry?.versions||!actor)return;
+   putRoute(key,{...entry,validatedAt:0});
+   refresh(actor,d,e,t).catch(()=>{});
+  },300);
+ }
+ // Mark cached sections whose data changed; revalidate the open one now.
+ function onFeedChange(feed,attendanceDoc){
+  let current=false;
+  const {tab:t,date:d,examId:e}=screenRef.current,currentKey=routeKey(t,d,e);
+  for(const [key,entry] of routeCache.current){
+   // Compare only the keys this feed document carries.
+   const keys=changedKeys(entry?.versions,feed).filter(k=>attendanceDoc===k.startsWith("att~"));
+   if(!entry?.versions||!keys.length)continue;
+   routeCache.current.set(key,{...entry,validatedAt:0});
+   if(key===currentKey)current=true;
+  }
+  if(current)revalidateCurrent();
+ }
  useEffect(()=>{
   if(!actor?.uid)return;
-  let timer=null;
-  const revalidateCurrent=()=>{
-   clearTimeout(timer);
-   timer=setTimeout(()=>{
-    const {tab:t,date:d,examId:e}=screenRef.current;
-    const key=routeKey(t,d,e),entry=routeCache.current.get(key);
-    if(!entry?.versions)return;
-    putRoute(key,{...entry,validatedAt:0});
-    refresh(actor,d,e,t).catch(()=>{});
-   },300);
-  };
-  const off=subscribeFeed(feed=>{
-   let current=false;
-   const {tab:t,date:d,examId:e}=screenRef.current,currentKey=routeKey(t,d,e);
-   for(const [key,entry] of routeCache.current){
-    if(!entry?.versions||!changedKeys(entry.versions,feed).length)continue;
-    routeCache.current.set(key,{...entry,validatedAt:0});
-    if(key===currentKey)current=true;
-   }
-   if(current)revalidateCurrent();
-  });
+  const off=subscribeFeed(feed=>onFeedChange(feed,false),"feed");
   const onVisible=()=>{if(document.visibilityState==="visible")revalidateCurrent()};
   document.addEventListener("visibilitychange",onVisible);
-  return ()=>{off();clearTimeout(timer);document.removeEventListener("visibilitychange",onVisible)};
+  return ()=>{off();clearTimeout(revalidateTimer.current);document.removeEventListener("visibilitychange",onVisible)};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[actor?.uid]);
+ // Attendance changes with every mark, so only screens showing attendance listen to it.
+ const showsAttendance=tab==="attendance"||tab==="overview";
+ useEffect(()=>{
+  if(!actor?.uid||!showsAttendance)return;
+  return subscribeFeed(feed=>onFeedChange(feed,true),"attendance");
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[actor?.uid,showsAttendance]);
  async function mutate(action,params={}){
   // Spreadsheet auto-save is quiet: don't block navigation or flash a global banner each time.
   const quiet=action==="marks.batch"||action==="marks.save";
