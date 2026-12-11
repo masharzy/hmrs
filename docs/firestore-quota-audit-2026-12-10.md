@@ -119,3 +119,32 @@ so every screen, reload, class switch and save re-read students and marks.
 | Same, after another user changed it | as before, once |
 | Marks autosave | about 6 (user, exam, publication, student, summary, version check) |
 | Individual publish check | 1 exam + 1 student + that student's marks |
+
+## Autosave redesign, 11 December 2026
+
+**Before:** a request after every 0.9 s pause (1,094 on 10 December), each reading
+the user, the exam, each student's document, each student's publication record,
+the class summary and a version document; the summary was updated in a second step.
+
+**Now:**
+
+- *Browser.* Typed marks show at once. They are sent together once typing pauses
+  for 2 s, and at least every 8 s while typing goes on, and right away when the
+  page is hidden. Unsaved marks are kept in IndexedDB, so a reload or a closed
+  app does not lose them; they are sent when the class is opened again.
+- *Server.* `lib/marks-save.js` saves one class in one Firestore transaction. It
+  reads the exam, the class summary and three version documents (5 reads plus the
+  signed-in user), however many cells are sent. The summary holds each student's
+  subject fields, scores and publication record, recorded with the student and
+  publication versions it was built from; while those match, it validates
+  permissions, subjects and publication locks without reading student documents.
+  If they changed, the changed students' documents, publications and marks are read
+  and their summary entries rebuilt.
+- Marks, the summary entries and the class/exam version tokens commit together, so
+  the summary cannot drift from the marks and concurrent saves to one class are
+  serialised. GPA and rank come back in the response.
+- Tested against an in-memory Firestore (`tests/marks-save-20261211.test.js`):
+  read counts, publication locks, teacher permissions, stale summaries, bad input.
+
+Estimated for 10 December's workload: about 250–350 requests instead of 1,094,
+at 6 reads each: about 2,000 reads instead of about 12,000.

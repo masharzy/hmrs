@@ -12,8 +12,9 @@ import { today as dashboardToday, getDashboardData, getDashboardSummary } from "
 import { normalizeRoutine } from "../../../lib/routines.js";
 import { gradeValues } from "../../../lib/ttl-cache.js";
 import { summaryId, summaryEntry, gpaFromSummary, applyScoreChanges } from "../../../lib/mark-summary.js";
-import { sectionKeys, marksKeys, actionKeys, sameVersions, parseKnownVersions } from "../../../lib/data-version-keys.js";
-import { readVersions, bumpVersions } from "../../../lib/data-versions.js";
+import { K, sectionKeys, marksKeys, actionKeys, sameVersions, parseKnownVersions } from "../../../lib/data-version-keys.js";
+import { saveClassMarks } from "../../../lib/marks-save.js";
+import { readVersions, bumpVersions, newVersionToken } from "../../../lib/data-versions.js";
 import { actorFrom, canAccessClass, classKey, cleanText, fail, handleError, json, needRole, studentKey, validGrade, verifyOrigin } from "../../../lib/server-auth";
 import { sameStudentRoll } from "../../../lib/school-identity.js";
 import {incompleteStudentFields} from "../../../lib/selection-import.js";
@@ -283,6 +284,11 @@ export async function GET(req) {
       // GPA is computed using all actual subject marks, even when a teacher only
       // has permission to edit some subjects; no other subject scores are exposed.
       let gpaByStudent={};
+      const [examDoc,pubSnap]=await Promise.all([
+       store.collection("exams").doc(examId).get(),
+       store.collection("resultPublications").where("examId","==",examId).limit(2000).get()
+      ]);
+      const publicationRecords=asDocs(pubSnap);
       if(scoped){
        const roster=await store.collection("students").where("grade","==",grade).limit(950).get();
        const subjectMap=new Map();
@@ -298,10 +304,19 @@ export async function GET(req) {
         catch{}
        }
        const rankings=buildCohortRankings(reports);
-       // The grid already read the whole class, so store the summary used by later saves.
+       // The grid already read the whole class, so store the summary used by later saves:
+       // scores, the student fields needed to validate marks, and publication records.
+       // builtFor records which student/publication versions it reflects; saves trust it
+       // only while those are unchanged (see lib/marks-save.js).
+       const classIds=new Set(reports.map(({student})=>student.id));
        await store.collection("markSummaries").doc(summaryId(examId,grade)).set({
         examId,grade,built:true,updatedAt:iso(),
-        students:Object.fromEntries(reports.map(({student,report})=>[student.id,summaryEntry(student,report,subjectMap.get(student.id)||{})]))
+        builtFor:{students:versions[K.students],publications:versions[K.publications(examId)]},
+        publications:Object.fromEntries(publicationRecords.filter(p=>classIds.has(p.studentId)).map(p=>[p.studentId,p])),
+        students:Object.fromEntries(reports.map(({student,report})=>{
+         const entry=summaryEntry(student,report,subjectMap.get(student.id)||{});
+         return [student.id,entry?{...entry,name:student.name||""}:entry];
+        }))
        }).catch(e=>console.error("Mark summary:",e?.message));
        for(const {student,report} of reports){
         if(!studentVisibleForTeaching(actor,student))continue;
@@ -312,13 +327,9 @@ export async function GET(req) {
         };
        }
       }
-      const [examDoc,pubSnap]=await Promise.all([
-       store.collection("exams").doc(examId).get(),
-       store.collection("resultPublications").where("examId","==",examId).limit(2000).get()
-      ]);
       // Students whose result is published are locked in the marks register.
       const studentIds=[...new Set([...allMarks.map(m=>m.studentId),...Object.keys(gpaByStudent)])];
-      const publishedIds=examDoc.exists?[...publishedStudentIds(examDoc.data(),asDocs(pubSnap),studentIds)]:[];
+      const publishedIds=examDoc.exists?[...publishedStudentIds(examDoc.data(),publicationRecords,studentIds)]:[];
       return json({items:permitted,gpaByStudent,publishedIds,versions});
     }
     if (resource === "ledger") {
@@ -401,7 +412,7 @@ async function removeStudentRecords(actor,id,store,action){
 export async function POST(req) {
   const ctx={};
   const response=await handlePost(req,ctx);
-  if(!response.ok||!ctx.action||!ctx.store)return response;
+  if(!response.ok||!ctx.action||!ctx.store||ctx.versionsHandled)return response;
   try{
     const known=ctx.body?.knownVersions&&typeof ctx.body.knownVersions==="object"?ctx.body.knownVersions:{};
     const adopted=await bumpVersions(ctx.store,actionKeys(ctx.action,ctx.body,ctx),known);
@@ -1388,6 +1399,19 @@ async function handlePost(req,ctx) {
       await audit(actor, action, key);
       await refreshMarkSummaries(store,actor,examId,[student],[{studentId:student.id,subjectId,scores,replace:true}]).catch(e=>console.error("Mark summary:",e?.message));
       return json({ ok: true });
+    }
+    if (action === "marks.batch" && body.grade!==undefined) {
+      needRole(actor,allowedStaff);
+      const examId=cleanText(body.examId,150);
+      if(!examId||examId.includes("/"))return fail("পরীক্ষা নির্বাচন করুন");
+      if(!validGrade(body.grade))return fail("সঠিক শ্রেণি নির্বাচন করুন");
+      const grade=parseBanglaNumber(body.grade);
+      const result=await saveClassMarks({store,actor,examId,grade,entries:body.entries,
+        knownVersions:body.knownVersions&&typeof body.knownVersions==="object"?body.knownVersions:{},
+        newToken:newVersionToken,now:iso()});
+      ctx.versionsHandled=true;
+      await audit(actor,action,examId+" ("+result.count+")");
+      return json({ok:true,count:result.count,gpaByStudent:result.gpaByStudent,versions:result.versions});
     }
     if (action === "marks.batch") {
       needRole(actor,allowedStaff);

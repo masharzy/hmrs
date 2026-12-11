@@ -33,7 +33,10 @@ test("in-flight edits to the same cell survive old acknowledgement",()=>{
 test("marks grid debounces auto-save and has no manual save buttons",()=>{
  const grid=source("components/ResultEntryGrid.jsx");
  const portal=source("components/DashboardPortal.jsx");
- assert.match(grid,/setTimeout\(\(\)=>\{save\(\)\},900\)/);
+ assert.match(grid,/const AUTOSAVE_IDLE_MS=2000,AUTOSAVE_MAX_WAIT_MS=8000;/,"saves batch typed cells after a short pause");
+ assert.match(grid,/setTimeout\(\(\)=>\{save\(\)\},Math\.max\(0,Math\.min\(AUTOSAVE_IDLE_MS,AUTOSAVE_MAX_WAIT_MS-waited\)\)\)/);
+ assert.match(grid,/document\.visibilityState==="hidden"/,"pending marks are sent when the page is hidden");
+ assert.match(grid,/kvSet\(pendingKey\(examId,grade\),edits\)/,"unsaved marks survive a reload");
  assert.match(grid,/All changes saved/);
  assert.match(grid,/Retry/);
  assert.match(grid,/clearSavedMarkEdits/);

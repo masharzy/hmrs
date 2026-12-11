@@ -8,7 +8,7 @@ import {formatResultGpa} from "../lib/result-display.js";
 import {examScopeGrade,examAppliesToStudent,examScopeLabel} from "../lib/exam-scope.js";
 import { allowedSubjects } from "../lib/staff-permissions.js";
 import { toAsciiDigits } from "../lib/bangla-numbers";
-import { cacheGet, cachePeek, cacheSet, isFresh, versionParam } from "../lib/client-cache.js";
+import { cacheGet, cachePeek, cacheSet, isFresh, versionParam, kvGet, kvSet, kvDelete } from "../lib/client-cache.js";
 import { K } from "../lib/data-version-keys.js";
 import {enGrade,enStream,enNumber,enPart} from "../lib/result-english.js";
 import {pendingMarkBatch,clearSavedMarkEdits} from "../lib/marks-autosave.js";
@@ -32,6 +32,8 @@ function displayGroups(specs){
  }
  return [...map.values()].map(group=>({...group,parts:[...group.parts.values()]}));
 }
+const AUTOSAVE_IDLE_MS=2000,AUTOSAVE_MAX_WAIT_MS=8000;
+
 export default function ResultEntryGrid({exams,examId,onExamChange,students,actor,request,mutate,working,publicationTick=0}){
  const [grade,setGrade]=useState("6"),[group,setGroup]=useState(""),[subjectId,setSubjectId]=useState("");
  const [sheet,setSheet]=useState([]),[edits,setEdits]=useState({}),[serverGpa,setServerGpa]=useState({});
@@ -96,7 +98,13 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
   // Show the cached copy at once (if any) while it is confirmed.
   cacheGet(key).then(cached=>{if(live&&cached){applySheet(cached,key);setLoading(false)}});
   loadSheet(examId,grade)
-   .then(({entry})=>{if(live)applySheet(entry,key)})
+   .then(async({entry})=>{
+    if(!live)return;
+    applySheet(entry,key);
+    // Bring back marks typed earlier that were not saved yet; autosave sends them.
+    const pending=await kvGet(pendingKey(examId,grade));
+    if(live&&pending&&typeof pending==="object"&&Object.keys(pending).length)setEdits(old=>({...pending,...old}));
+   })
    .catch(e=>{if(live)setError(e.message)})
    .finally(()=>{if(live)setLoading(false)});
   return ()=>{live=false};
@@ -123,7 +131,13 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
   window.addEventListener("beforeunload",warn);
   return()=>window.removeEventListener("beforeunload",warn);
  },[entries.length,sending]);
- const changeGuard=()=>!savingRef.current&&(!entries.length||window.confirm("Some marks are still pending auto-save. Discard them and switch?"));
+ const changeGuard=()=>{
+  if(savingRef.current)return false;
+  if(!entries.length)return true;
+  if(!window.confirm("Some marks are still pending auto-save. Discard them and switch?"))return false;
+  kvDelete(pendingKey(examId,grade));
+  return true;
+ };
  function scoreFor(student,subject,part){
   const key=keyFor(student.id,subject.subjectId);
   return edits[key]?.[part.key]??byKey.get(key)?.[part.key]??"";
@@ -176,6 +190,7 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
    return;
   }
   savingRef.current=true;setSending(true);setSaved("");setError("");
+  firstPendingAt.current=0;
   const requestedSheet=examIdRef.current;
   let savedCount=0;
   try{
@@ -184,7 +199,7 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
     // Existing authenticated batch endpoint; validation and staff permissions stay server-side.
     const versionKey=K.classMarks(examId,grade),cachedSheet=cachePeek(sheetCacheKey(examId,grade));
     const knownVersions=cachedSheet?.versions?.[versionKey]!==undefined?{[versionKey]:cachedSheet.versions[versionKey]}:undefined;
-    const result=await mutate("marks.batch",{examId,entries:batch,...(knownVersions?{knownVersions}:{})});
+    const result=await mutate("marks.batch",{examId,grade,entries:batch,...(knownVersions?{knownVersions}:{})});
     // Our own save: keep the cached sheet valid when nobody else changed this class meanwhile.
     const latest=cachePeek(sheetCacheKey(examId,grade));
     if(latest&&result?.versions?.[versionKey]&&latest.versions?.[versionKey]===knownVersions?.[versionKey])
@@ -215,12 +230,33 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
    if(savedCount)setAttempt(a=>a+1); // pick up edits typed while the request was in flight
   }
  }
+ // Autosave: edits show at once and are sent together once typing pauses for
+ // AUTOSAVE_IDLE_MS, and at least every AUTOSAVE_MAX_WAIT_MS while typing goes on.
+ // One request carries many cells, and each request costs the same few reads.
+ const firstPendingAt=useRef(0),editsRef=useRef(edits);editsRef.current=edits;
  useEffect(()=>{
-  if(!examId||loading||locked||!Object.keys(edits).length||savingRef.current)return;
-  const timer=setTimeout(()=>{save()},900);
+  if(!Object.keys(edits).length){firstPendingAt.current=0;return;}
+  if(!firstPendingAt.current)firstPendingAt.current=Date.now();
+  if(!examId||loading||locked||savingRef.current)return;
+  const waited=Date.now()-firstPendingAt.current;
+  const timer=setTimeout(()=>{save()},Math.max(0,Math.min(AUTOSAVE_IDLE_MS,AUTOSAVE_MAX_WAIT_MS-waited)));
   return()=>clearTimeout(timer);
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[edits,examId,grade,group,locked,loading,attempt]);
+ // Save right away when the page is hidden (tab switch, phone locked, app closed).
+ useEffect(()=>{
+  const flush=()=>{if(document.visibilityState==="hidden"&&Object.keys(editsRef.current).length)save()};
+  document.addEventListener("visibilitychange",flush);
+  return()=>document.removeEventListener("visibilitychange",flush);
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[examId,grade,loading,locked]);
+ // Unsaved edits are kept in the browser, so a reload or a closed app does not lose them.
+ const pendingKey=(exam,g)=>(actor?.uid||"")+"|pending|"+exam+"|"+g;
+ useEffect(()=>{
+  if(!examId||grade==="all"||loading||sheetKeyRef.current!==sheetCacheKey(examId,grade))return;
+  if(Object.keys(edits).length)kvSet(pendingKey(examId,grade),edits);else kvDelete(pendingKey(examId,grade));
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[edits]);
  return <section className="hmrs-sheet panel" aria-label="Excel score entry"
   style={{"--hmrs-print-font":Math.max(5.5,Math.min(9.5,Math.floor(235/Math.max(1,printColumns)) ))+"px"}}>
   <div className="hmrs-sheet-heading"><strong>Marks Entry Sheet</strong>

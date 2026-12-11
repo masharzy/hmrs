@@ -71,3 +71,11 @@ test("the browser keeps data across reloads and confirms it with versions",()=>{
  assert.match(grid,/loadSheet\(examId,grade\)/);
  assert.match(grid,/knownVersions\?\{knownVersions\}:\{\}/);
 });
+
+test("class autosave goes through the one-transaction save with the class grade",()=>{
+ const portal=read("app/api/portal/route.js");
+ assert.match(portal,/if \(action === "marks\.batch" && body\.grade!==undefined\)/);
+ assert.match(portal,/const result=await saveClassMarks\(\{store,actor,examId,grade,entries:body\.entries,/);
+ assert.match(portal,/builtFor:\{students:versions\[K\.students\],publications:versions\[K\.publications\(examId\)\]\}/);
+ assert.match(read("components/ResultEntryGrid.jsx"),/mutate\("marks\.batch",\{examId,grade,entries:batch,/);
+});
