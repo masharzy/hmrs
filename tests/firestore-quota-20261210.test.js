@@ -88,3 +88,20 @@ test("class summary ranks the whole class and only returns students the teacher 
  const none=gpaFromSummary({role:"teacher",assignedClasses:[],teachingSubjects:[]},students);
  assert.deepEqual(none,{});
 });
+
+test("saved scores merge into the summary like the marks documents do",async()=>{
+ const {applyScoreChanges}=await import("../lib/mark-summary.js");
+ const before={bangla:{written:40,mcq:20},math:{written:50}};
+ const after=applyScoreChanges(before,[{studentId:"s",subjectId:"bangla",scores:{mcq:25}},{studentId:"s",subjectId:"english",scores:{written:30},replace:true}]);
+ assert.deepEqual(after,{bangla:{written:40,mcq:25},math:{written:50},english:{written:30}});
+ assert.deepEqual(before.bangla,{written:40,mcq:20},"input is not mutated");
+});
+
+test("a save reads the class summary instead of the class marks, and sheets are cached on the client",()=>{
+ const route=read("app/api/portal/route.js");
+ assert.match(route,/const missing=group\.filter\(s=>!known\[s\.id\]\?\.scores\)/,"marks are queried only for students missing from the summary");
+ assert.match(route,/summaryEntry\(student,report,subjectMap\.get\(student\.id\)\|\|\{\}\)/,"the grid stores scores in the summary");
+ const grid=read("components/ResultEntryGrid.jsx");
+ assert.match(grid,/cached=freshSheet\(key\)/);
+ assert.match(read("components/DashboardPortal.jsx"),/examMarksCache\.get\(v\)/);
+});

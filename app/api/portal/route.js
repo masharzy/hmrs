@@ -11,7 +11,7 @@ import { getSubjects, getStudentSubjects, fourthSubjectSelection, selectedFourth
 import { getDashboardData, getDashboardSummary } from "../../../lib/dashboard-data";
 import { normalizeRoutine } from "../../../lib/routines.js";
 import { gradeValues } from "../../../lib/ttl-cache.js";
-import { summaryId, summaryEntry, gpaFromSummary } from "../../../lib/mark-summary.js";
+import { summaryId, summaryEntry, gpaFromSummary, applyScoreChanges } from "../../../lib/mark-summary.js";
 import { actorFrom, canAccessClass, classKey, cleanText, fail, handleError, json, needRole, studentKey, validGrade, verifyOrigin } from "../../../lib/server-auth";
 import { sameStudentRoll } from "../../../lib/school-identity.js";
 import {incompleteStudentFields} from "../../../lib/selection-import.js";
@@ -40,10 +40,11 @@ const dhakaDate = () => new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Dhaka",y
 const allowedStaff = ["teacher", "class_teacher", "principal", "assistant_principal", "staff_manager"];
 const asDocs = snap => snap.docs.map(d => { const { section, editTokenHash, studentPinCredential, ...data } = d.data(); return { id: d.id, ...data, ...(studentPinCredential ? { pinConfigured: !!studentPinCredential.hash } : {}) }; });
 const visible = (actor, item) => canAccessClass(actor, item.grade);
-// After marks are saved, re-evaluate only the changed students (their own marks for
-// this exam) and update the class summary document. Returns GPA and rank for the
-// students the actor may see. Reads: changed students' marks + 1 summary per class.
-async function refreshMarkSummaries(store,actor,examId,students){
+// After marks are saved, re-evaluate only the changed students and update the class
+// summary document. Returns GPA and rank for the students the actor may see.
+// Reads: 1 summary document per class. Students missing from the summary (it was not
+// built yet) fall back to one query for their own marks.
+async function refreshMarkSummaries(store,actor,examId,students,changes=[]){
   const byGrade=new Map();
   for(const student of students){
     if(!student||student.deleting)continue;
@@ -53,28 +54,40 @@ async function refreshMarkSummaries(store,actor,examId,students){
   }
   const gpaByStudent={};
   for(const [grade,group] of byGrade){
-    const marks=[];
-    for(let i=0;i<group.length;i+=30){
-      const ids=group.slice(i,i+30).map(s=>s.id);
-      const snap=await store.collection("marks").where("examId","==",examId).where("studentId","in",ids).get();
-      marks.push(...snap.docs.map(d=>d.data()));
+    const ref=store.collection("markSummaries").doc(summaryId(examId,grade));
+    const snap=await ref.get();
+    const summary=snap.exists?snap.data():{};
+    const known=summary.built&&summary.students&&typeof summary.students==="object"?summary.students:{};
+    const fromMarks=new Map();
+    const missing=group.filter(s=>!known[s.id]?.scores);
+    for(let i=0;i<missing.length;i+=30){
+      const ids=missing.slice(i,i+30).map(s=>s.id);
+      const marks=await store.collection("marks").where("examId","==",examId).where("studentId","in",ids).get();
+      for(const doc of marks.docs){
+        const m=doc.data();
+        if(!fromMarks.has(m.studentId))fromMarks.set(m.studentId,{});
+        fromMarks.get(m.studentId)[m.subjectId]=m.scores||{};
+      }
     }
-    const patch={};
+    const patch={},next={...known};
     for(const student of group){
-      const scores=Object.fromEntries(marks.filter(m=>m.studentId===student.id).map(m=>[m.subjectId,m.scores||{}]));
+      const own=changes.filter(c=>c.studentId===student.id);
+      const scores=known[student.id]?.scores?applyScoreChanges(known[student.id].scores,own):(fromMarks.get(student.id)||{});
       let report=null;
       try{report=evaluateTranscript(student,scores)}catch{}
-      patch[student.id]=summaryEntry(student,report);
+      const entry=summaryEntry(student,report,scores);
+      next[student.id]=entry;
+      if(!entry){patch[student.id]=null;continue}
+      // Write only the changed subjects' scores. merge:true then leaves other
+      // subjects (possibly saved by another teacher meanwhile) untouched.
+      const changedScores=known[student.id]?.scores?Object.fromEntries(own.map(c=>[c.subjectId,scores[c.subjectId]])):scores;
+      patch[student.id]={...entry,scores:changedScores};
     }
-    const ref=store.collection("markSummaries").doc(summaryId(examId,grade));
-    // merge:true updates only these students' keys, so concurrent saves for
-    // other students in the class do not overwrite each other.
     await ref.set({examId,grade,students:patch,updatedAt:iso()},{merge:true});
-    const summary=(await ref.get()).data()||{};
-    // Ranks need the whole class; only trust them once the grid has built the summary.
-    const result=gpaFromSummary(actor,summary.students);
+    const result=gpaFromSummary(actor,summary.built?next:Object.fromEntries(group.map(s=>[s.id,next[s.id]])));
     for(const [id,value] of Object.entries(result)){
-      if(summary.built||patch[id])gpaByStudent[id]=summary.built?value:{...value,rank:null,rankOf:null,meritRank:null,meritOf:null};
+      // Ranks need the whole class; only trust them once the grid has built the summary.
+      gpaByStudent[id]=summary.built?value:{...value,rank:null,rankOf:null,meritRank:null,meritOf:null};
     }
   }
   return gpaByStudent;
@@ -274,7 +287,7 @@ export async function GET(req) {
        // The grid already read the whole class, so store the summary used by later saves.
        await store.collection("markSummaries").doc(summaryId(examId,grade)).set({
         examId,grade,built:true,updatedAt:iso(),
-        students:Object.fromEntries(reports.map(({student,report})=>[student.id,summaryEntry(student,report)]))
+        students:Object.fromEntries(reports.map(({student,report})=>[student.id,summaryEntry(student,report,subjectMap.get(student.id)||{})]))
        }).catch(e=>console.error("Mark summary:",e?.message));
        for(const {student,report} of reports){
         if(!studentVisibleForTeaching(actor,student))continue;
@@ -1335,7 +1348,7 @@ export async function POST(req) {
         updatedBy: actor.uid, updatedAt: iso()
       });
       await audit(actor, action, key);
-      await refreshMarkSummaries(store,actor,examId,[student]).catch(e=>console.error("Mark summary:",e?.message));
+      await refreshMarkSummaries(store,actor,examId,[student],[{studentId:student.id,subjectId,scores,replace:true}]).catch(e=>console.error("Mark summary:",e?.message));
       return json({ ok: true });
     }
     if (action === "marks.batch") {
@@ -1370,7 +1383,9 @@ export async function POST(req) {
       await batch.commit();
       await audit(actor,action,examId+" ("+entries.length+")");
       const changed=[...new Set(entries.map(e=>cleanText(e?.studentId,120)))].map(id=>studentMap.get(id));
-      const gpaByStudent=await refreshMarkSummaries(store,actor,examId,changed)
+      const changes=entries.map(e=>({studentId:cleanText(e?.studentId,120),subjectId:cleanText(e?.subjectId,80),
+        scores:validatePartialMarkForStudent(studentMap.get(cleanText(e?.studentId,120)),cleanText(e?.subjectId,80),e.scores)}));
+      const gpaByStudent=await refreshMarkSummaries(store,actor,examId,changed,changes)
         .catch(e=>{console.error("Mark summary:",e?.message);return null});
       return json({ok:true,count:entries.length,gpaByStudent});
     }

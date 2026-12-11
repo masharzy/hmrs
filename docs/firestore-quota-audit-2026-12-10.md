@@ -48,3 +48,34 @@ All new filters are equality or `in` on single fields, so no composite index is 
 Firebase Console → Firestore → Usage shows reads by hour. Compare a marks-entry
 session before and after deploying: reads should no longer climb with each pause
 in typing.
+
+## Follow-up, 11 December 2026: measured with Query insights
+
+The quota still ran out on 10 December (50K reads, peak about 12.5K an hour at
+20:00 Dhaka time, while teachers entered marks). Query insights for the last day,
+after the first fixes were live (186 students, about 173 marks per exam):
+
+| Query | Runs | Reads | Source |
+| --- | --- | --- | --- |
+| `marks WHERE examId AND grade IN` | 125 | 11,629 | Marks grid opening a class |
+| `marks WHERE examId` | 46 | 7,945 | Exams tab / Individual view / result checks (whole exam) |
+| `marks WHERE examId AND studentId IN` | 1,094 | 6,234 | GPA refresh after each autosave |
+| `students WHERE grade = ?` | 124 | 5,076 | Marks grid roster |
+| other student lists | ~50 | ~8,000 | Dashboard sections |
+| document reads (not listed by Query insights) | | ~8,600 | per request: user, exam, publications, students, summary |
+
+So the first fix cut each autosave from a whole-exam read to about 11 reads, but
+1,094 autosaves and 125 class openings in one evening still added up.
+
+Second round:
+
+- A save now reads one summary document for the class, which also holds each
+  student's scores. The changed student's marks are only queried if the summary
+  was not built yet. Per autosave: about 5 reads (user, exam, publication,
+  student, summary) instead of about 11.
+- Class sheets are cached in the browser for 5 minutes, so switching tabs or
+  going back to a class does not re-read it. Saves update the cached copy.
+- Whole-exam marks (Exams tab, Individual view) are cached in the browser for
+  5 minutes, and updated or dropped when marks are saved.
+
+Another teacher's changes can take up to 5 minutes to show in an open sheet.

@@ -30,12 +30,18 @@ function displayGroups(specs){
  }
  return [...map.values()].map(group=>({...group,parts:[...group.parts.values()]}));
 }
+// Class sheets survive tab switches and remounts for a few minutes, so moving between
+// sections or classes does not re-read the class's marks. Saves update the cached copy.
+const SHEET_TTL_MS=5*60*1000;
+const sheetCache=new Map();
+const freshSheet=key=>{const hit=sheetCache.get(key);return hit&&Date.now()-hit.at<SHEET_TTL_MS?hit:null};
+
 export default function ResultEntryGrid({exams,examId,onExamChange,students,actor,request,mutate,working,publicationTick=0}){
  const [grade,setGrade]=useState("6"),[group,setGroup]=useState(""),[subjectId,setSubjectId]=useState("");
  const [sheet,setSheet]=useState([]),[edits,setEdits]=useState({}),[serverGpa,setServerGpa]=useState({});
  const [loading,setLoading]=useState(false),[sending,setSending]=useState(false),[error,setError]=useState(""),[saved,setSaved]=useState("");
  const [attempt,setAttempt]=useState(0),[publishedIds,setPublishedIds]=useState(()=>new Set());
- const savingRef=useRef(false),tableRef=useRef(null),examIdRef=useRef("");
+ const savingRef=useRef(false),tableRef=useRef(null),examIdRef=useRef(""),sheetKeyRef=useRef("");
  examIdRef.current=examId+"|"+grade;
  const exam=exams.find(e=>e.id===examId);
  const scopedGrade=examScopeGrade(exam);
@@ -72,13 +78,27 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
  useEffect(()=>{
   let live=true;setLoading(!!examId&&grade!=="all");setError("");setSaved("");
   if(!examId||grade==="all"){setLoading(false);setSheet([]);return;}
+  const key=examId+"|"+grade,cached=freshSheet(key);
+  if(cached){
+   sheetKeyRef.current=key;setSheet(cached.items);setServerGpa(cached.gpa);setPublishedIds(new Set(cached.publishedIds));setLoading(false);
+   return ()=>{live=false};
+  }
   request("marks",{params:"examId="+encodeURIComponent(examId)+"&grade="+encodeURIComponent(grade)})
-   .then(result=>{if(live){setSheet(result.items||[]);setServerGpa(result.gpaByStudent||{});setPublishedIds(new Set(result.publishedIds||[]))}})
+   .then(result=>{if(live){
+    sheetKeyRef.current=key;
+    sheetCache.set(key,{at:Date.now(),items:result.items||[],gpa:result.gpaByStudent||{},publishedIds:result.publishedIds||[]});
+    setSheet(result.items||[]);setServerGpa(result.gpaByStudent||{});setPublishedIds(new Set(result.publishedIds||[]))}})
    .catch(e=>{if(live)setError(e.message)})
    .finally(()=>{if(live)setLoading(false)});
   return ()=>{live=false};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[examId,grade]);
+ useEffect(()=>{
+  const key=examId+"|"+grade,hit=sheetCache.get(key);
+  if(loading||sheetKeyRef.current!==key||!hit)return;
+  sheetCache.set(key,{...hit,items:sheet,gpa:serverGpa,publishedIds:[...publishedIds]});
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[sheet,serverGpa,publishedIds]);
  const entries=useMemo(()=>Object.entries(edits).map(([key,scores])=>{
   const i=key.indexOf("|");return {studentId:key.slice(0,i),subjectId:key.slice(i+1),scores};
  }),[edits]);

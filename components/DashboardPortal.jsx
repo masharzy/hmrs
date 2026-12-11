@@ -139,6 +139,10 @@ function PrincipalGuardianActions({student,request}){
   <p className="muted text-xs mb-0">{operator?operator+" নির্বাচিত": "SMS পাঠাতে SIM/অপারেটর নির্বাচন করুন"}। ফোনের SMS অ্যাপে SIM নিশ্চিত করে শিক্ষক Send করবেন।</p>
  </div>;
 }
+// Whole-exam marks are large; keep them for a few minutes across tab switches and remounts.
+const EXAM_MARKS_TTL_MS=5*60*1000;
+const examMarksCache=new Map();
+
 export default function DashboardPortal() {
  const router=useRouter(),pathname=usePathname();
  const tab=pathname?.split("/")[2]||"overview";
@@ -286,9 +290,12 @@ export default function DashboardPortal() {
     const items=[...(current?.data?.marks||data.marks||[]).filter(v=>!(v.studentId===params.studentId&&v.subjectId===params.subjectId)),record];
     setData(old=>({...old,marks:items}));
     if(current)routeCache.current.set(key,{...current,data:{...current.data,marks:items}});
+    const cachedExam=examMarksCache.get(params.examId);
+    if(cachedExam)examMarksCache.set(params.examId,{...cachedExam,data:{...cachedExam.data,items}});
     return r;
    }
    if(action==="marks.batch"){
+    examMarksCache.delete(params.examId);
     const key=routeKey("marks",date,params.examId);
     const current=routeCache.current.get(key);
     const existing=[...(current?.data?.marks||data.marks||[])];
@@ -407,7 +414,9 @@ export default function DashboardPortal() {
   setChangingExam(true);
   setData(o=>({...o,marks:[]}));
   try{
-   const m=v?await request("marks",{params:"examId="+encodeURIComponent(v)}):{items:[]};
+   const hit=v&&examMarksCache.get(v);
+   const m=!v?{items:[]}:hit&&Date.now()-hit.at<EXAM_MARKS_TTL_MS?hit.data:await request("marks",{params:"examId="+encodeURIComponent(v)});
+   if(v&&m!==hit?.data)examMarksCache.set(v,{at:Date.now(),data:m});
    if(seq!==examSequence.current)return;
    setData(o=>({...o,marks:m.items}));
    const key=routeKey("marks",date,v);
