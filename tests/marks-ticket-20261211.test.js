@@ -2,12 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {ticketPayload,signTicket,verifyTicket,ticketWrites,sameGate,TICKET_TTL_MS} from "../lib/marks-ticket.js";
-import {gatePatch} from "../lib/data-version-keys.js";
 
 const read=path=>readFileSync(path,"utf8");
 const secret="test-secret";
 const roster=["a","b","c"].map((id,i)=>({id,name:"S"+id,grade:6,roll:i+1}));
-const gate={users:"u1",students:"s1",exams:"x1",pubs:{e1:"p1",e2:"q1"}};
+const gate={users:"u1",students:"s1",exams:"x1","pub~e1":"p1","pub~e2":"q1"};
 const principal={uid:"p1",role:"principal"};
 const teacher={uid:"t1",role:"teacher",roles:["teacher"],assignedClasses:[6],teachingSubjects:["english"],subjectAssignments:{"6":["english"]}};
 const make=(actor,extra={})=>ticketPayload({actor,examId:"e1",grade:6,exam:{published:false},roster,publications:[],gate,now:1000,...extra});
@@ -58,18 +57,17 @@ test("published results are locked in the ticket",()=>{
 test("a ticket stops working when accounts, students, exams or this exam's publications change",()=>{
  const payload=make(principal);
  assert.equal(sameGate(payload,gate),true);
- assert.equal(sameGate(payload,{...gate,pubs:{...gate.pubs,e2:"q2"}}),true,"another exam's publication does not matter");
- for(const changed of [{users:"u2"},{students:"s2"},{exams:"x2"},{pubs:{...gate.pubs,e1:"p2"}}])
+ assert.equal(sameGate(payload,{...gate,"pub~e2":"q2"}),true,"another exam's publication does not matter");
+ for(const changed of [{users:"u2"},{students:"s2"},{exams:"x2"},{"pub~e1":"p2"}])
   assert.equal(sameGate(payload,{...gate,...changed}),false,JSON.stringify(changed));
- assert.deepEqual(gatePatch({users:"t1","pub~e1":"t2",students:"t3",marks:"t4","mc~e1~6":"t5"}),{users:"t1",students:"t3",pubs:{e1:"t2"}});
 });
 
 test("the autosave endpoint writes marks only and reads only the gate",()=>{
  const route=read("app/api/portal/route.js");
- const save=route.slice(route.indexOf("async function saveMarksWithTicket"),route.indexOf("// Every successful action changes the version tokens"));
+ const save=route.slice(route.indexOf("async function saveMarksWithTicket"),route.indexOf("// Every successful action changes the feed tokens"));
  assert.match(save,/const uid=await uidFrom\(req\)/,"no user document read");
- assert.match(save,/doc\("gate"\)\.get\(\)/);
- assert.equal((save.match(/\.get\(\)/g)||[]).length,1,"exactly one Firestore read");
+ assert.match(save,/const feed=await readFeed\(store\)/,"exactly one Firestore read: the feed document");
+ assert.equal((save.match(/\.get\(\)/g)||[]).length,0);
  assert.match(save,/batch\.set\(store\.collection\("marks"\)\.doc\(write\.id\)/);
  assert.doesNotMatch(save,/audit\(|markSummaries|bumpVersions/);
  assert.match(route,/if\(peek\?\.action==="marks\.save"\)return saveMarksWithTicket\(req,peek\)/);
@@ -77,4 +75,20 @@ test("the autosave endpoint writes marks only and reads only the gate",()=>{
  assert.match(grid,/action:"marks\.save",ticket:entry\.ticket,entries:batch/);
  assert.match(grid,/sinceParam\(cached\)/,"sheets sync only changed marks");
  assert.match(read("firestore.indexes.json"),/"updatedAt"/);
+});
+
+test("realtime: one feed document, readable by signed-in users only; marks for leadership",()=>{
+ const rules=read("firestore.rules");
+ assert.match(rules,/match \/dataVersions\/feed \{\s*allow read: if request\.auth != null;/);
+ assert.match(rules,/match \/marks\/\{markId\} \{\s*allow read: if leadership\(\);/);
+ assert.match(rules,/match \/\{document=\*\*\} \{\s*allow read, write: if false;/);
+ assert.doesNotMatch(rules,/allow write: if (?!false)/);
+ const versions=read("lib/data-versions.js");
+ assert.match(versions,/feedRef\(store\)\.set\(\{v:/,"a change is one write to the feed");
+ assert.match(read("lib/realtime-feed.js"),/onSnapshot\(doc\(db, "dataVersions", "feed"\)/);
+ const portal=read("components/DashboardPortal.jsx");
+ assert.match(portal,/subscribeFeed\(feed=>/);
+ assert.match(portal,/function mergeDelta\(cached,r,now\)/);
+ assert.match(read("app/api/portal/route.js"),/where\("date","==",options\.date\)\.where\("updatedAt",">",since\)/,"attendance sends only changed records");
+ assert.match(read("components/ResultEntryGrid.jsx"),/where\("updatedAt",">",since\)\),snap=>/);
 });

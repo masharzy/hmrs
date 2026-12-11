@@ -48,7 +48,7 @@ test("tokens must match exactly to skip a read",()=>{
 
 test("every write route invalidates cached data",()=>{
  const portal=read("app/api/portal/route.js");
- assert.match(portal,/const adopted=await bumpVersions\(ctx\.store,actionKeys\(ctx\.action,ctx\.body,ctx\),known\)/);
+ assert.match(portal,/await bumpVersions\(ctx\.store,actionKeys\(ctx\.action,ctx\.body,ctx\)\)/);
  assert.match(portal,/Object\.assign\(ctx,\{action,body,store\}\)/);
  for(const route of ["admissions","guardian-requests","install","school-photo","staff-photo","selection-import","security","account-reset"])
   assert.match(read("app/api/"+route+"/route.js"),/export const POST=withVersionBump\(handlePost,/,route);
@@ -56,9 +56,10 @@ test("every write route invalidates cached data",()=>{
 
 test("reads check versions before loading data",()=>{
  const portal=read("app/api/portal/route.js");
- assert.match(portal,/if\(versions&&sameVersions\(parseKnownVersions\(u\.searchParams\.get\("v"\)\),versions\)\)\{/);
+ assert.match(portal,/const known=parseKnownVersions\(u\.searchParams\.get\("v"\)\);/);
+ assert.match(portal,/if\(versions&&sameVersions\(known,versions\)\)\{/);
  assert.match(portal,/if\(changed===false\)return json\(\{actor,notModified:true,versions,since:syncFrom\}\)/);
- assert.match(portal,/readVersions\(store,actor,marksKeys\(examId,grade\)\),/);
+ assert.match(portal,/readVersions\(store,actor,marksKeys\(examId,grade\),feed\)/);
  assert.match(portal,/studentId\?store\.collection\("students"\)\.doc\(studentId\)\.get\(\)/,"individual publish checks one student");
 });
 

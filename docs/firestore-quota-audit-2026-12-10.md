@@ -205,3 +205,21 @@ Fixes:
   dashboard keeps showing its cached data.
 - Reads skip the token-revocation round trip (`verifyIdToken(token, false)` for
   GET); the user document read still rejects deactivated accounts. Writes keep it.
+
+## Realtime, 11 December 2026
+
+- All version tokens are now fields of one document, `dataVersions/feed`
+  (`{v: {key: token}}`). A version check is 1 read; a change is 1 write. The
+  per-key documents and the separate gate document are gone (the marks edit
+  ticket checks the feed's `users`, `students`, `exams` and `pub~{examId}` tokens).
+- Browsers listen to that one document (`lib/realtime-feed.js`): 1 read when they
+  start, 1 per change. When a token behind the open section changes, the section
+  revalidates at once; other cached sections revalidate when opened. Returning to
+  the tab also revalidates.
+- Attendance: when only that date's attendance changed, the server sends just the
+  records updated since the browser's last sync (index `attendance: date, updatedAt`).
+- Marks sheets: principal / assistant principal / staff manager accounts listen to
+  the class's marks directly and see other teachers' entries as they are saved.
+  Teachers' sheets renew when students, exams or publications change.
+- `firestore.rules`: signed-in users may read `dataVersions/feed`; leadership
+  accounts may read `marks`; everything else stays closed to browsers.

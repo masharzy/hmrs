@@ -1,4 +1,5 @@
 "use client";
+import { subscribeFeed, changedKeys } from "../lib/realtime-feed.js";
 import { cacheGet, cachePeek, cacheSet, cacheClear, isFresh, versionParam, sinceParam } from "../lib/client-cache.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -202,6 +203,16 @@ export default function DashboardPortal() {
   routeCache.current.set(key,entry);
   if(uid&&entry?.versions)cacheSet(uid+"|route|"+key,entry);
  }
+ // Records changed since the last sync replace their cached copies (by id).
+ function mergeDelta(cached,r,now){
+  const data={...cached.data};
+  for(const [name,items] of Object.entries(r.delta||{})){
+   const byId=new Map((data[name]||[]).map(x=>[x.id,x]));
+   for(const item of items)byId.set(item.id,item);
+   data[name]=[...byId.values()];
+  }
+  return {...cached,data,versions:r.versions,since:r.since||cached.since,validatedAt:now};
+ }
  // Load a dashboard section. Cached data is shown at once and confirmed with the
  // server's version tokens: when nothing changed the server reads only a few small
  // version documents instead of students and marks.
@@ -231,6 +242,7 @@ export default function DashboardPortal() {
    if(loadSequence.current===seq){
     const now=Date.now();
     const entry=r.notModified&&cached?{...cached,validatedAt:now,since:r.since||cached.since}
+     :r.delta&&cached?mergeDelta(cached,r,now)
      :{profile:r.profile,data:r.data,versions:r.versions,since:r.since,fetchedAt:now,validatedAt:now};
     putRoute(key,entry,who.uid);
     loadedRoutes.current.add(key);
@@ -275,34 +287,43 @@ export default function DashboardPortal() {
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[actor?.uid,tab]);
  const examCacheKey=v=>(actor?.uid||activeUid.current)+"|exam|"+v;
- function knownFor(versionKey){
-  for(const entry of routeCache.current.values())
-   if(entry?.versions?.[versionKey]!==undefined)return {[versionKey]:entry.versions[versionKey]};
-  return {};
- }
- function adoptVersions(sent,returned){
-  if(!returned)return;
-  for(const [key,entry] of routeCache.current){
-   if(!entry?.versions)continue;
-   const keys=Object.keys(returned).filter(k=>entry.versions[k]!==undefined&&entry.versions[k]===sent[k]);
-   if(keys.length)putRoute(key,{...entry,versions:{...entry.versions,...Object.fromEntries(keys.map(k=>[k,returned[k]]))}});
-  }
- }
+ // Realtime: when the feed says data behind the open section changed, revalidate it
+ // (only that data is fetched again). Sections opened later revalidate on open.
+ const screenRef=useRef({});screenRef.current={tab,date,examId};
+ useEffect(()=>{
+  if(!actor?.uid)return;
+  let timer=null;
+  const revalidateCurrent=()=>{
+   clearTimeout(timer);
+   timer=setTimeout(()=>{
+    const {tab:t,date:d,examId:e}=screenRef.current;
+    const key=routeKey(t,d,e),entry=routeCache.current.get(key);
+    if(!entry?.versions)return;
+    putRoute(key,{...entry,validatedAt:0});
+    refresh(actor,d,e,t).catch(()=>{});
+   },300);
+  };
+  const off=subscribeFeed(feed=>{
+   let current=false;
+   const {tab:t,date:d,examId:e}=screenRef.current,currentKey=routeKey(t,d,e);
+   for(const [key,entry] of routeCache.current){
+    if(!entry?.versions||!changedKeys(entry.versions,feed).length)continue;
+    routeCache.current.set(key,{...entry,validatedAt:0});
+    if(key===currentKey)current=true;
+   }
+   if(current)revalidateCurrent();
+  });
+  const onVisible=()=>{if(document.visibilityState==="visible")revalidateCurrent()};
+  document.addEventListener("visibilitychange",onVisible);
+  return ()=>{off();clearTimeout(timer);document.removeEventListener("visibilitychange",onVisible)};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[actor?.uid]);
  async function mutate(action,params={}){
   // Spreadsheet auto-save is quiet: don't block navigation or flash a global banner each time.
   const quiet=action==="marks.batch"||action==="marks.save";
   if(!quiet){setWorking(true);setError("");setSuccess("")}
   try{
-   // For frequent own writes, send the version tokens we hold so the server can hand
-   // back new ones; our cached copy (already updated below) then stays valid.
-   const sent={...(params.knownVersions||{})};
-   if(action==="attendance.set"&&params.date)Object.assign(sent,knownFor("att~"+params.date));
-   if(action==="marks.set"&&params.examId){
-    const examEntry=cachePeek(examCacheKey(params.examId));
-    Object.assign(sent,examEntry?.versions?.["mx~"+params.examId]!==undefined?{["mx~"+params.examId]:examEntry.versions["mx~"+params.examId]}:knownFor("mx~"+params.examId));
-   }
-   const r=await request("",{body:{action,...params,...(Object.keys(sent).length?{knownVersions:sent}:{})}});
-   adoptVersions(sent,r.versions);
+   const r=await request("",{body:{action,...params}});
    if(!quiet)setSuccess(r.notification?.message || "Changes saved successfully");
    if(action==="attendance.set"){
     const key=routeKey("attendance",params.date,examId);
@@ -323,8 +344,7 @@ export default function DashboardPortal() {
     if(current)putRoute(key,{...current,data:{...current.data,marks:items}});
     const examEntry=cachePeek(examCacheKey(params.examId));
     if(examEntry){
-     const mx="mx~"+params.examId,fresh=r.versions?.[mx]&&examEntry.versions?.[mx]===sent[mx];
-     cacheSet(examCacheKey(params.examId),{...examEntry,data:{...examEntry.data,items},versions:fresh?{...examEntry.versions,[mx]:r.versions[mx]}:examEntry.versions});
+     cacheSet(examCacheKey(params.examId),{...examEntry,data:{...examEntry.data,items}});
     }
     return r;
    }

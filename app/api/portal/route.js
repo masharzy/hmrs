@@ -14,7 +14,7 @@ import { gradeValues } from "../../../lib/ttl-cache.js";
 import { summaryId, summaryEntry, gpaFromSummary, applyScoreChanges, summaryStudent } from "../../../lib/mark-summary.js";
 import { K, sectionKeys, marksKeys, actionKeys, sameVersions, parseKnownVersions } from "../../../lib/data-version-keys.js";
 import { ticketPayload, signTicket, verifyTicket, ticketWrites, sameGate } from "../../../lib/marks-ticket.js";
-import { readVersions, bumpVersions, newVersionToken } from "../../../lib/data-versions.js";
+import { readVersions, readFeed, bumpVersions } from "../../../lib/data-versions.js";
 import { uidFrom, actorFrom, canAccessClass, classKey, cleanText, fail, handleError, json, needRole, studentKey, validGrade, verifyOrigin } from "../../../lib/server-auth";
 import { sameStudentRoll } from "../../../lib/school-identity.js";
 import {incompleteStudentFields} from "../../../lib/selection-import.js";
@@ -169,12 +169,22 @@ async function handleGet(req) {
       const keys=sectionKeys(options.section,{...options,date:options.date||dashboardToday(),today:dashboardToday()});
       const versions=keys?await readVersions(store,actor,keys):null;
       const syncFrom=new Date(Date.now()-60000).toISOString();
-      if(versions&&sameVersions(parseKnownVersions(u.searchParams.get("v")),versions)){
+      const known=parseKnownVersions(u.searchParams.get("v"));
+      // Attendance changes all day: when only that date's attendance changed, send just
+      // the records updated since the browser's last sync.
+      const attendanceKey="att~"+(options.date||"");
+      const since=isoSince(u.searchParams.get("since"));
+      if(versions&&known&&since&&options.section==="attendance"&&
+         Object.keys(versions).every(k=>k===attendanceKey||known[k]===versions[k])&&known[attendanceKey]!==undefined){
+        const changed=await store.collection("attendance").where("date","==",options.date).where("updatedAt",">",since).get()
+          .catch(e=>{console.error("Attendance delta (index?):",e?.message);return null});
+        if(changed)return json({actor,delta:{attendance:asDocs(changed).filter(a=>canViewGrade(actor,a.grade))},versions,since:syncFrom});
+      }
+      if(versions&&sameVersions(known,versions)){
         // Sections that include a whole exam's marks also ask whether any mark changed
         // (autosave does not change version tokens; it only writes marks).
         const withExamMarks=options.examId&&!options.examId.includes("/")&&
           (options.section==="exams"||(options.section==="marks"&&options.includeMarks));
-        const since=isoSince(u.searchParams.get("since"));
         const changed=withExamMarks?(since?await marksChangedSince(store,options.examId,since):null):false;
         if(changed===false)return json({actor,notModified:true,versions,since:syncFrom});
       }
@@ -292,11 +302,8 @@ async function handleGet(req) {
       // was in flight at the previous sync is not missed.
       const syncFrom=new Date(Date.now()-60000).toISOString();
       const since=isoSince(u.searchParams.get("since"));
-      const [versions,examDoc,gateSnap]=await Promise.all([
-       readVersions(store,actor,marksKeys(examId,grade)),
-       store.collection("exams").doc(examId).get(),
-       scoped?store.collection("dataVersions").doc("gate").get():Promise.resolve(null)
-      ]);
+      const [feed,examDoc]=await Promise.all([readFeed(store),store.collection("exams").doc(examId).get()]);
+      const versions=await readVersions(store,actor,marksKeys(examId,grade),feed);
       const exam=examDoc.exists?examDoc.data():null;
       const unchanged=sameVersions(parseKnownVersions(u.searchParams.get("v")),versions);
       const canSee=m=>canViewGrade(actor,m.grade)&&
@@ -304,7 +311,7 @@ async function handleGet(req) {
         ?Array.isArray(actor.subjectAssignments[String(m.grade)])&&actor.subjectAssignments[String(m.grade)].includes(m.subjectId)
         :!Array.isArray(actor.teachingSubjects)||actor.teachingSubjects.includes(m.subjectId));
       const issueTicket=(roster,publications)=>signTicket(ticketPayload({actor,examId,grade,exam,roster,publications,
-        gate:gateSnap?.exists?gateSnap.data():{}}),ticketSecret());
+        gate:feed}),ticketSecret());
 
       if(!scoped&&unchanged&&since){
         // Whole exam (Individual view): one small query tells whether anything changed.
@@ -503,8 +510,8 @@ async function saveMarksWithTicket(req,body){
     const uid=await uidFrom(req);
     const payload=verifyTicket(body.ticket,ticketSecret(),{uid});
     const store=db();
-    const gate=await store.collection("dataVersions").doc("gate").get();
-    if(!sameGate(payload,gate.exists?gate.data():{}))return staleTicket("Sheet permissions changed; refreshing");
+    const feed=await readFeed(store);
+    if(!sameGate(payload,feed))return staleTicket("Sheet permissions changed; refreshing");
     const writes=ticketWrites(payload,body.entries);
     const now=iso(),batch=store.batch();
     for(const write of writes)batch.set(store.collection("marks").doc(write.id),{...write.data,updatedBy:uid,updatedAt:now},{merge:true});
@@ -516,28 +523,18 @@ async function saveMarksWithTicket(req,body){
   }
 }
 
-// Every successful action changes the version tokens of the data it touched, so
-// browsers holding that data fetch it again. Frequent own writes (marks, attendance)
-// get their new tokens back when nothing else changed, so the writer keeps its cache.
+// Every successful action changes the feed tokens of the data it touched (one write).
+// Browsers listening to the feed then fetch just that data again.
 export async function POST(req) {
   let peek=null;
   try{peek=await req.clone().json()}catch{}
   if(peek?.action==="marks.save")return saveMarksWithTicket(req,peek);
   const ctx={};
   const response=await handlePost(req,ctx);
-  if(!response.ok||!ctx.action||!ctx.store||ctx.versionsHandled)return response;
-  try{
-    const known=ctx.body?.knownVersions&&typeof ctx.body.knownVersions==="object"?ctx.body.knownVersions:{};
-    const adopted=await bumpVersions(ctx.store,actionKeys(ctx.action,ctx.body,ctx),known);
-    if(!Object.keys(adopted).length)return response;
-    const payload=await response.json();
-    const headers=new Headers(response.headers);
-    headers.delete("content-length");
-    return Response.json({...payload,versions:adopted},{status:response.status,headers});
-  }catch(e){
-    console.error("Data versions:",e?.message);
-    return response;
-  }
+  if(!response.ok||!ctx.action||!ctx.store)return response;
+  try{await bumpVersions(ctx.store,actionKeys(ctx.action,ctx.body,ctx))}
+  catch(e){console.error("Data versions:",e?.message)}
+  return response;
 }
 
 async function handlePost(req,ctx) {

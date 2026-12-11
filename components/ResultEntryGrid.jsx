@@ -9,6 +9,8 @@ import {examScopeGrade,examAppliesToStudent,examScopeLabel} from "../lib/exam-sc
 import { allowedSubjects } from "../lib/staff-permissions.js";
 import { toAsciiDigits } from "../lib/bangla-numbers";
 import { cacheGet, cachePeek, cacheSet, isFresh, versionParam, sinceParam, kvGet, kvSet, kvDelete } from "../lib/client-cache.js";
+import { subscribeFeed, changedKeys } from "../lib/realtime-feed.js";
+import { firestoreClient } from "../lib/firebase-client.js";
 import {enGrade,enStream,enNumber,enPart} from "../lib/result-english.js";
 import {pendingMarkBatch,clearSavedMarkEdits} from "../lib/marks-autosave.js";
 
@@ -122,6 +124,48 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
   return ()=>{live=false};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[examId,grade]);
+ // Realtime. (1) The feed says when students, exams or publications behind this sheet
+ // changed: renew the sheet and ticket. (2) Leadership roles, who may read every mark,
+ // also listen to the class's marks and see other teachers' entries as they are saved.
+ useEffect(()=>{
+  if(!examId||grade==="all")return;
+  let timer=null;
+  const off=subscribeFeed(feed=>{
+   const entry=cachePeek(sheetCacheKey(examId,grade));
+   if(!entry?.versions||!changedKeys(entry.versions,feed).length)return;
+   clearTimeout(timer);
+   timer=setTimeout(()=>refreshServerGpa(),300);
+  });
+  return ()=>{off();clearTimeout(timer)};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[examId,grade]);
+ useEffect(()=>{
+  if(!examId||grade==="all"||!["principal","assistant_principal","staff_manager"].includes(actor?.role))return;
+  let stop=()=>{},cancelled=false;
+  (async()=>{
+   const entry=cachePeek(sheetCacheKey(examId,grade))||await cacheGet(sheetCacheKey(examId,grade));
+   const since=entry?.since||new Date(Date.now()-60000).toISOString();
+   const db=await firestoreClient();
+   const {collection,query,where,onSnapshot}=await import("firebase/firestore");
+   if(cancelled)return;
+   stop=onSnapshot(query(collection(db,"marks"),where("examId","==",examId),where("grade","==",Number(grade)),where("updatedAt",">",since)),snap=>{
+    const changed=snap.docChanges().filter(c=>c.type!=="removed").map(c=>({id:c.doc.id,...c.doc.data()}));
+    if(!changed.length)return;
+    setSheet(old=>{
+     const next=[...old];
+     for(const mark of changed){
+      const i=next.findIndex(x=>x.studentId===mark.studentId&&x.subjectId===mark.subjectId);
+      if(i>=0)next[i]={...next[i],...mark};else next.push(mark);
+     }
+     return next;
+    });
+    clearTimeout(gpaTimer.current);
+    gpaTimer.current=setTimeout(()=>refreshServerGpa(),GPA_REFRESH_MS);
+   },error=>console.warn("Realtime marks unavailable:",error?.code||error?.message));
+  })().catch(e=>console.warn("Realtime marks:",e?.message));
+  return ()=>{cancelled=true;stop()};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[examId,grade,actor?.role]);
  // Keep the cached sheet in step with saves and GPA updates (same versions).
  useEffect(()=>{
   const key=sheetCacheKey(examId,grade),hit=cachePeek(key);
