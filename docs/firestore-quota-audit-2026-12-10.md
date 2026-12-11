@@ -148,3 +148,37 @@ the class summary and a version document; the summary was updated in a second st
 
 Estimated for 10 December's workload: about 250–350 requests instead of 1,094,
 at 6 reads each: about 2,000 reads instead of about 12,000.
+
+## Autosave: one write per change, 11 December 2026 (supersedes the section above)
+
+Rule: **each changed cell is one Firestore write, and nothing else is written.**
+
+1. A typed cell is stored in IndexedDB at once (survives reloads and closed apps).
+2. Pending cells are sent together after a 2 s pause (at most every 8 s while typing,
+   and when the page is hidden) as `marks.save`.
+3. The server checks the Firebase ID token (no Firestore read) and the signed edit
+   ticket that came with the class sheet (`lib/marks-ticket.js`): exam, class, the
+   account's permissions and each editable student's subject fields, with locked
+   (published) students left out. It reads one document, `dataVersions/gate`, whose
+   tokens change when accounts, students, exams or this exam's publications change.
+   A changed gate or an expired ticket (15 min) answers `ticket-stale`; the browser
+   fetches a new ticket and retries, the marks staying in IndexedDB meanwhile.
+4. It writes the marks documents (`updatedBy`, `updatedAt`). No audit document, no
+   summary, no version token.
+
+GPA, rank and other teachers' changes come from the sheet sync: `marks` with
+`since` reads only marks of that exam and class updated since the last sync,
+updates the class summary from them and renews the ticket. The grid syncs when a
+class is opened and 15 s after typing stops. Sections that show a whole exam's
+marks ask "anything changed since?" with a one-document query.
+
+**Firestore indexes needed** (in `firestore.indexes.json`): `marks` on
+`examId, grade, updatedAt` and on `examId, updatedAt`. Until they exist, those
+queries fail and the app falls back to full loads (correct, but more reads).
+Deploy with `firebase deploy --only firestore:indexes` or create them in the console.
+
+| Action | Reads | Writes |
+| --- | --- | --- |
+| Autosave request (any number of cells) | 1 | 1 per cell |
+| Open a class / sync, nothing changed | user + 5 versions + exam + gate + summary + 1 | 0 |
+| Same, with changes | the above + changed marks | 1 (summary) |

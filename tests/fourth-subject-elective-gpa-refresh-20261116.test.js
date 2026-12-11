@@ -36,8 +36,9 @@ test("principal editor shows Civics/Economics for humanities and keeps it on 4th
 test("marks sheet refreshes server GPA and ranking after auto-save for all staff",()=>{
  const grid=readFileSync("components/ResultEntryGrid.jsx","utf8"),read=p=>readFileSync(p,"utf8");
  assert.match(grid,/function refreshServerGpa\(\)/);
- assert.match(grid,/setServerGpa\(old=>\(\{\.\.\.old,\.\.\.result\.gpaByStudent\}\)\)/,"GPA and rank come back with each autosave");
- assert.match(read("app/api/portal/route.js"),/return json\(\{ok:true,count:entries\.length,gpaByStudent\}\)/);
+ // Autosave only writes marks; GPA and rank come from the sync shortly after typing stops.
+ assert.match(grid,/gpaTimer\.current=setTimeout\(\(\)=>\{if\(requestedSheet===examIdRef\.current\)refreshServerGpa\(\)\},GPA_REFRESH_MS\)/);
+ assert.match(read("app/api/portal/route.js"),/delta:changed\.filter\(canSee\),gpaByStudent:gpaFromSummary\(actor,next\)/);
 });
 
 import {failedPartKeys,getSubjects} from "../lib/academic.js";
@@ -81,7 +82,7 @@ test("marks APIs and screens enforce the publication lock for every role",()=>{
  assert.doesNotMatch(api,/actor\.role!=="principal"\)return fail\("প্রকাশিত/);
  assert.match(api,/publishedStudentIds\(examSnap\.data\(\)/);
  assert.match(api,/resultIsPublished\(exam\.data\(\), publication\.exists/);
- assert.match(api,/json\(\{items:permitted,gpaByStudent,publishedIds,versions\}\)/);
+ assert.match(api,/json\(\{items:permitted,gpaByStudent,publishedIds,versions,since:syncFrom/);
  const imp=readFileSync("app/api/selection-import/route.js","utf8");
  assert.match(imp,/PUBLISHED_LOCK_MESSAGE/);
  const grid=readFileSync("components/ResultEntryGrid.jsx","utf8");

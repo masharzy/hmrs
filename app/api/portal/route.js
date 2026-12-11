@@ -11,11 +11,11 @@ import { getSubjects, getStudentSubjects, fourthSubjectSelection, selectedFourth
 import { today as dashboardToday, getDashboardData, getDashboardSummary } from "../../../lib/dashboard-data";
 import { normalizeRoutine } from "../../../lib/routines.js";
 import { gradeValues } from "../../../lib/ttl-cache.js";
-import { summaryId, summaryEntry, gpaFromSummary, applyScoreChanges } from "../../../lib/mark-summary.js";
+import { summaryId, summaryEntry, gpaFromSummary, applyScoreChanges, summaryStudent } from "../../../lib/mark-summary.js";
 import { K, sectionKeys, marksKeys, actionKeys, sameVersions, parseKnownVersions } from "../../../lib/data-version-keys.js";
-import { saveClassMarks } from "../../../lib/marks-save.js";
+import { ticketPayload, signTicket, verifyTicket, ticketWrites, sameGate } from "../../../lib/marks-ticket.js";
 import { readVersions, bumpVersions, newVersionToken } from "../../../lib/data-versions.js";
-import { actorFrom, canAccessClass, classKey, cleanText, fail, handleError, json, needRole, studentKey, validGrade, verifyOrigin } from "../../../lib/server-auth";
+import { uidFrom, actorFrom, canAccessClass, classKey, cleanText, fail, handleError, json, needRole, studentKey, validGrade, verifyOrigin } from "../../../lib/server-auth";
 import { sameStudentRoll } from "../../../lib/school-identity.js";
 import {incompleteStudentFields} from "../../../lib/selection-import.js";
 import {getPublishedStudentResults} from "../../../lib/published-student-results.js";
@@ -158,9 +158,18 @@ export async function GET(req) {
       // Read the version tokens first: data read afterwards is never older than them.
       const keys=sectionKeys(options.section,{...options,date:options.date||dashboardToday(),today:dashboardToday()});
       const versions=keys?await readVersions(store,actor,keys):null;
-      if(versions&&sameVersions(parseKnownVersions(u.searchParams.get("v")),versions))return json({actor,notModified:true,versions});
+      const syncFrom=new Date(Date.now()-60000).toISOString();
+      if(versions&&sameVersions(parseKnownVersions(u.searchParams.get("v")),versions)){
+        // Sections that include a whole exam's marks also ask whether any mark changed
+        // (autosave does not change version tokens; it only writes marks).
+        const withExamMarks=options.examId&&!options.examId.includes("/")&&
+          (options.section==="exams"||(options.section==="marks"&&options.includeMarks));
+        const since=isoSince(u.searchParams.get("since"));
+        const changed=withExamMarks?(since?await marksChangedSince(store,options.examId,since):null):false;
+        if(changed===false)return json({actor,notModified:true,versions,since:syncFrom});
+      }
       const result = await getDashboardData(actor,options);
-      return json({actor,...result,...(versions?{versions}:{})});
+      return json({actor,...result,...(versions?{versions,since:syncFrom}:{})});
     }
     if(resource==="admissions") needRole(actor,["class_teacher","principal","assistant_principal","staff_manager"]);
     else needRole(actor, allowedStaff);
@@ -269,28 +278,81 @@ export async function GET(req) {
       if(gradeValue && !validGrade(gradeValue))return fail("সঠিক শ্রেণি নির্বাচন করুন");
       const scoped=!!gradeValue;
       const grade=scoped?parseBanglaNumber(gradeValue):null;
-      const versions=await readVersions(store,actor,marksKeys(examId,grade));
-      if(sameVersions(parseKnownVersions(u.searchParams.get("v")),versions))return json({notModified:true,versions});
-      // Equality filters on two fields need no composite index. Without the grade
-      // filter every class's marks for the exam were billed on each request.
-      let query=store.collection("marks").where("examId","==",examId);
-      if(scoped)query=query.where("grade","in",gradeValues(grade));
-      const snap=await query.limit(5000).get();
-      const allMarks=asDocs(snap).filter(m=>!scoped||Number(m.grade)===grade);
-      const permitted=allMarks.filter(m=>canViewGrade(actor,m.grade)&&
+      // Changes are fetched as "marks updated since"; overlap a minute so a write that
+      // was in flight at the previous sync is not missed.
+      const syncFrom=new Date(Date.now()-60000).toISOString();
+      const since=isoSince(u.searchParams.get("since"));
+      const [versions,examDoc,gateSnap]=await Promise.all([
+       readVersions(store,actor,marksKeys(examId,grade)),
+       store.collection("exams").doc(examId).get(),
+       scoped?store.collection("dataVersions").doc("gate").get():Promise.resolve(null)
+      ]);
+      const exam=examDoc.exists?examDoc.data():null;
+      const unchanged=sameVersions(parseKnownVersions(u.searchParams.get("v")),versions);
+      const canSee=m=>canViewGrade(actor,m.grade)&&
        (actor.subjectAssignments&&typeof actor.subjectAssignments==="object"&&!Array.isArray(actor.subjectAssignments)
         ?Array.isArray(actor.subjectAssignments[String(m.grade)])&&actor.subjectAssignments[String(m.grade)].includes(m.subjectId)
-        :!Array.isArray(actor.teachingSubjects)||actor.teachingSubjects.includes(m.subjectId)));
-      // GPA is computed using all actual subject marks, even when a teacher only
-      // has permission to edit some subjects; no other subject scores are exposed.
-      let gpaByStudent={};
-      const [examDoc,pubSnap]=await Promise.all([
-       store.collection("exams").doc(examId).get(),
+        :!Array.isArray(actor.teachingSubjects)||actor.teachingSubjects.includes(m.subjectId));
+      const issueTicket=(roster,publications)=>signTicket(ticketPayload({actor,examId,grade,exam,roster,publications,
+        gate:gateSnap?.exists?gateSnap.data():{}}),ticketSecret());
+
+      if(!scoped&&unchanged&&since){
+        // Whole exam (Individual view): one small query tells whether anything changed.
+        const changed=await marksChangedSince(store,examId,since);
+        if(changed===false)return json({notModified:true,versions,since:syncFrom});
+      }
+      if(scoped&&unchanged&&since){
+        // Class sheet: read only the marks changed since the last sync, update the class
+        // summary from them, and renew the edit ticket. Falls back to a full load below.
+        const summaryRef=store.collection("markSummaries").doc(summaryId(examId,grade));
+        const [changedSnap,summarySnap]=await Promise.all([
+         store.collection("marks").where("examId","==",examId).where("grade","==",grade).where("updatedAt",">",since).get()
+          .catch(e=>{console.error("Marks delta (index?):",e?.message);return null}),
+         summaryRef.get()
+        ]);
+        const summary=summarySnap.exists?summarySnap.data():{};
+        const trusted=changedSnap&&summary.built&&summary.builtFor?.students===versions[K.students]&&
+         summary.builtFor?.publications===versions[K.publications(examId)]&&summary.builtFor?.exams===versions[K.exams];
+        if(trusted){
+          const stored=summary.students&&typeof summary.students==="object"?summary.students:{};
+          const changed=asDocs(changedSnap);
+          const next={...stored},patch={};
+          for(const studentId of new Set(changed.map(m=>m.studentId))){
+            const entry=stored[studentId];
+            if(!entry)continue;
+            const scores={...(entry.scores||{})};
+            for(const m of changed.filter(x=>x.studentId===studentId))scores[m.subjectId]=m.scores||{};
+            const student=summaryStudent(studentId,entry);
+            let report=null;
+            try{report=evaluateTranscript(student,scores)}catch{}
+            const updated=summaryEntry(student,report,scores);
+            if(updated){next[studentId]={...updated,name:entry.name||""};patch[studentId]=next[studentId]}
+          }
+          if(Object.keys(patch).length)
+            await summaryRef.set({students:patch,updatedAt:iso()},{merge:true}).catch(e=>console.error("Mark summary:",e?.message));
+          const publications=Object.values(summary.publications||{});
+          const roster=Object.entries(next).filter(([,e])=>e).map(([id,e])=>summaryStudent(id,e));
+          const publishedIds=exam?[...publishedStudentIds(exam,publications,Object.keys(next))]:[];
+          return json({notModified:!changed.length,delta:changed.filter(canSee),gpaByStudent:gpaFromSummary(actor,next),
+            publishedIds,versions,since:syncFrom,ticket:issueTicket(roster,publications)});
+        }
+      }
+
+      // Full load.
+      let query=store.collection("marks").where("examId","==",examId);
+      if(scoped)query=query.where("grade","in",gradeValues(grade));
+      const [snap,pubSnap]=await Promise.all([
+       query.limit(5000).get(),
        store.collection("resultPublications").where("examId","==",examId).limit(2000).get()
       ]);
       const publicationRecords=asDocs(pubSnap);
+      const allMarks=asDocs(snap).filter(m=>!scoped||Number(m.grade)===grade);
+      const permitted=allMarks.filter(canSee);
+      // GPA is computed using all actual subject marks, even when a teacher only
+      // has permission to edit some subjects; no other subject scores are exposed.
+      let gpaByStudent={},ticket;
       if(scoped){
-       const roster=await store.collection("students").where("grade","==",grade).limit(950).get();
+       const roster=asDocs(await store.collection("students").where("grade","==",grade).limit(950).get()).filter(x=>!x.deleting);
        const subjectMap=new Map();
        for(const mark of allMarks){
         if(!subjectMap.has(mark.studentId))subjectMap.set(mark.studentId,{});
@@ -299,20 +361,20 @@ export async function GET(req) {
        // Use the full cohort, including students hidden from this teacher.
        // Expose ranks and aggregates only, never other students' marks.
        const reports=[];
-       for(const student of asDocs(roster).filter(x=>!x.deleting)){
+       for(const student of roster){
         try{reports.push({student,report:evaluateTranscript(student,subjectMap.get(student.id)||{})})}
         catch{}
        }
        const rankings=buildCohortRankings(reports);
-       // The grid already read the whole class, so store the summary used by later saves:
-       // scores, the student fields needed to validate marks, and publication records.
-       // builtFor records which student/publication versions it reflects; saves trust it
-       // only while those are unchanged (see lib/marks-save.js).
-       const classIds=new Set(reports.map(({student})=>student.id));
+       // Store the class summary used by later syncs: scores, the student fields that
+       // decide subjects, and publication records. builtFor records which versions it
+       // reflects; a sync trusts it only while those are unchanged.
+       const classIds=new Set(roster.map(s=>s.id));
+       const classPublications=publicationRecords.filter(p=>classIds.has(p.studentId));
        await store.collection("markSummaries").doc(summaryId(examId,grade)).set({
         examId,grade,built:true,updatedAt:iso(),
-        builtFor:{students:versions[K.students],publications:versions[K.publications(examId)]},
-        publications:Object.fromEntries(publicationRecords.filter(p=>classIds.has(p.studentId)).map(p=>[p.studentId,p])),
+        builtFor:{students:versions[K.students],publications:versions[K.publications(examId)],exams:versions[K.exams]},
+        publications:Object.fromEntries(classPublications.map(p=>[p.studentId,p])),
         students:Object.fromEntries(reports.map(({student,report})=>{
          const entry=summaryEntry(student,report,subjectMap.get(student.id)||{});
          return [student.id,entry?{...entry,name:student.name||""}:entry];
@@ -326,11 +388,12 @@ export async function GET(req) {
          ...rankings[student.id]
         };
        }
+       ticket=issueTicket(roster,classPublications);
       }
       // Students whose result is published are locked in the marks register.
       const studentIds=[...new Set([...allMarks.map(m=>m.studentId),...Object.keys(gpaByStudent)])];
-      const publishedIds=examDoc.exists?[...publishedStudentIds(examDoc.data(),publicationRecords,studentIds)]:[];
-      return json({items:permitted,gpaByStudent,publishedIds,versions});
+      const publishedIds=exam?[...publishedStudentIds(exam,publicationRecords,studentIds)]:[];
+      return json({items:permitted,gpaByStudent,publishedIds,versions,since:syncFrom,...(ticket?{ticket}:{})});
     }
     if (resource === "ledger") {
       needRole(actor,["principal", "assistant_principal", "class_teacher","staff_manager"]);
@@ -406,10 +469,50 @@ async function removeStudentRecords(actor,id,store,action){
 
 }
 
+// true/false: whether any mark of this exam changed since the given time (1 read).
+// null when the needed index is missing; callers then load in full.
+async function marksChangedSince(store,examId,since){
+  try{
+    const snap=await store.collection("marks").where("examId","==",examId).where("updatedAt",">",since).limit(1).get();
+    return !snap.empty;
+  }catch(e){console.error("Marks delta (index?):",e?.message);return null}
+}
+const ticketSecret=()=>process.env.MARKS_TICKET_SECRET||process.env.DEVICE_COOKIE_SECRET||process.env.FIREBASE_PRIVATE_KEY||"";
+const isoSince=value=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(value)?value:"";
+const staleTicket=message=>Response.json({error:message,code:"ticket-stale"},{status:409,headers:{"Cache-Control":"no-store"}});
+
+// Marks autosave. One write per changed cell and one small read (the edit gate):
+// permissions, subjects and publication locks come from the signed edit ticket the
+// server issued with the class sheet (lib/marks-ticket.js). No audit document, summary
+// or version token is written here; the marks documents carry updatedBy/updatedAt and
+// sheets pick changes up by querying marks updated since their last sync.
+async function saveMarksWithTicket(req,body){
+  try{
+    verifyOrigin(req);
+    if(Number(req.headers.get("content-length")||0)>150000)return fail("অনুরোধটি অনেক বড়",413);
+    const uid=await uidFrom(req);
+    const payload=verifyTicket(body.ticket,ticketSecret(),{uid});
+    const store=db();
+    const gate=await store.collection("dataVersions").doc("gate").get();
+    if(!sameGate(payload,gate.exists?gate.data():{}))return staleTicket("Sheet permissions changed; refreshing");
+    const writes=ticketWrites(payload,body.entries);
+    const now=iso(),batch=store.batch();
+    for(const write of writes)batch.set(store.collection("marks").doc(write.id),{...write.data,updatedBy:uid,updatedAt:now},{merge:true});
+    await batch.commit();
+    return json({ok:true,count:writes.length,savedAt:now});
+  }catch(e){
+    if(e?.code==="ticket-stale")return staleTicket(e.message);
+    return handleError(e);
+  }
+}
+
 // Every successful action changes the version tokens of the data it touched, so
 // browsers holding that data fetch it again. Frequent own writes (marks, attendance)
 // get their new tokens back when nothing else changed, so the writer keeps its cache.
 export async function POST(req) {
+  let peek=null;
+  try{peek=await req.clone().json()}catch{}
+  if(peek?.action==="marks.save")return saveMarksWithTicket(req,peek);
   const ctx={};
   const response=await handlePost(req,ctx);
   if(!response.ok||!ctx.action||!ctx.store||ctx.versionsHandled)return response;
@@ -1399,19 +1502,6 @@ async function handlePost(req,ctx) {
       await audit(actor, action, key);
       await refreshMarkSummaries(store,actor,examId,[student],[{studentId:student.id,subjectId,scores,replace:true}]).catch(e=>console.error("Mark summary:",e?.message));
       return json({ ok: true });
-    }
-    if (action === "marks.batch" && body.grade!==undefined) {
-      needRole(actor,allowedStaff);
-      const examId=cleanText(body.examId,150);
-      if(!examId||examId.includes("/"))return fail("পরীক্ষা নির্বাচন করুন");
-      if(!validGrade(body.grade))return fail("সঠিক শ্রেণি নির্বাচন করুন");
-      const grade=parseBanglaNumber(body.grade);
-      const result=await saveClassMarks({store,actor,examId,grade,entries:body.entries,
-        knownVersions:body.knownVersions&&typeof body.knownVersions==="object"?body.knownVersions:{},
-        newToken:newVersionToken,now:iso()});
-      ctx.versionsHandled=true;
-      await audit(actor,action,examId+" ("+result.count+")");
-      return json({ok:true,count:result.count,gpaByStudent:result.gpaByStudent,versions:result.versions});
     }
     if (action === "marks.batch") {
       needRole(actor,allowedStaff);

@@ -56,8 +56,9 @@ test("every write route invalidates cached data",()=>{
 
 test("reads check versions before loading data",()=>{
  const portal=read("app/api/portal/route.js");
- assert.match(portal,/if\(versions&&sameVersions\(parseKnownVersions\(u\.searchParams\.get\("v"\)\),versions\)\)return json\(\{actor,notModified:true,versions\}\)/);
- assert.match(portal,/const versions=await readVersions\(store,actor,marksKeys\(examId,grade\)\);/);
+ assert.match(portal,/if\(versions&&sameVersions\(parseKnownVersions\(u\.searchParams\.get\("v"\)\),versions\)\)\{/);
+ assert.match(portal,/if\(changed===false\)return json\(\{actor,notModified:true,versions,since:syncFrom\}\)/);
+ assert.match(portal,/readVersions\(store,actor,marksKeys\(examId,grade\)\),/);
  assert.match(portal,/studentId\?store\.collection\("students"\)\.doc\(studentId\)\.get\(\)/,"individual publish checks one student");
 });
 
@@ -69,13 +70,5 @@ test("the browser keeps data across reloads and confirms it with versions",()=>{
  assert.match(portal,/cacheClear\(\);router\.replace/,"sign-out clears cached data");
  const grid=read("components/ResultEntryGrid.jsx");
  assert.match(grid,/loadSheet\(examId,grade\)/);
- assert.match(grid,/knownVersions\?\{knownVersions\}:\{\}/);
-});
-
-test("class autosave goes through the one-transaction save with the class grade",()=>{
- const portal=read("app/api/portal/route.js");
- assert.match(portal,/if \(action === "marks\.batch" && body\.grade!==undefined\)/);
- assert.match(portal,/const result=await saveClassMarks\(\{store,actor,examId,grade,entries:body\.entries,/);
- assert.match(portal,/builtFor:\{students:versions\[K\.students\],publications:versions\[K\.publications\(examId\)\]\}/);
- assert.match(read("components/ResultEntryGrid.jsx"),/mutate\("marks\.batch",\{examId,grade,entries:batch,/);
+ assert.match(grid,/sinceParam\(cached\)/);
 });

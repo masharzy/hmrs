@@ -41,7 +41,7 @@ test("results sheet supports grade, subjects and English numerals without serial
  assert.doesNotMatch(sheet,/toBanglaDigits\(index\+1\)/);
  assert.match(sheet,/enNumber\(student.roll\)/);
  assert.match(sheet,/getStudentSubjects/);
- assert.match(sheet,/marks\.batch/);
+ assert.match(sheet,/marks\.save/);
  assert.match(api,/action === "marks.batch"/);
  assert.match(api,/validatePartialMarkForStudent\(student,subjectId,entry.scores\)/);
  assert.match(api,/batch\.commit\(\)/);

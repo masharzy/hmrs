@@ -8,8 +8,7 @@ import {formatResultGpa} from "../lib/result-display.js";
 import {examScopeGrade,examAppliesToStudent,examScopeLabel} from "../lib/exam-scope.js";
 import { allowedSubjects } from "../lib/staff-permissions.js";
 import { toAsciiDigits } from "../lib/bangla-numbers";
-import { cacheGet, cachePeek, cacheSet, isFresh, versionParam, kvGet, kvSet, kvDelete } from "../lib/client-cache.js";
-import { K } from "../lib/data-version-keys.js";
+import { cacheGet, cachePeek, cacheSet, isFresh, versionParam, sinceParam, kvGet, kvSet, kvDelete } from "../lib/client-cache.js";
 import {enGrade,enStream,enNumber,enPart} from "../lib/result-english.js";
 import {pendingMarkBatch,clearSavedMarkEdits} from "../lib/marks-autosave.js";
 
@@ -33,6 +32,8 @@ function displayGroups(specs){
  return [...map.values()].map(group=>({...group,parts:[...group.parts.values()]}));
 }
 const AUTOSAVE_IDLE_MS=2000,AUTOSAVE_MAX_WAIT_MS=8000;
+// The server signs tickets for 15 minutes; renew a little earlier.
+const TICKET_RENEW_MS=12*60*1000,GPA_REFRESH_MS=15000;
 
 export default function ResultEntryGrid({exams,examId,onExamChange,students,actor,request,mutate,working,publicationTick=0}){
  const [grade,setGrade]=useState("6"),[group,setGroup]=useState(""),[subjectId,setSubjectId]=useState("");
@@ -73,21 +74,32 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
  })),[rows,sheet,edits]);
  const studentRanks=useMemo(()=>buildCohortRankings(rows.map(student=>({student,report:studentGpas.get(student.id)}))),[rows,studentGpas]);
  useEffect(()=>{setSubjectId("");setEdits({});setError("");setSaved("")},[grade,group]);
- // Class sheets are kept in the browser (IndexedDB) with the server's version tokens.
- // Opening a class shows the cached sheet and asks the server only whether it changed:
- // a few small reads instead of the class's marks and roster.
+ // Class sheets are kept in the browser (IndexedDB) with the server's version tokens
+ // and the time of the last sync. Opening a class shows the cached sheet and asks the
+ // server only for marks changed since then. The response also renews the signed edit
+ // ticket that autosave needs.
  const sheetCacheKey=(exam,g)=>(actor?.uid||"")+"|sheet|"+exam+"|"+g;
  function applySheet(entry,key){
   sheetKeyRef.current=key;
   setSheet(entry.data.items);setServerGpa(entry.data.gpa);setPublishedIds(new Set(entry.data.publishedIds));
  }
- async function loadSheet(exam,g,{force=false}={}){
+ async function loadSheet(exam,g,{force=false,renew=false}={}){
   const key=sheetCacheKey(exam,g),cached=force?null:await cacheGet(key);
-  if(cached&&isFresh(cached))return {entry:cached,key};
-  const result=await request("marks",{params:"examId="+encodeURIComponent(exam)+"&grade="+encodeURIComponent(g)+versionParam(cached)});
+  if(cached&&isFresh(cached)&&!renew&&cached.ticket)return {entry:cached,key};
+  const result=await request("marks",{params:"examId="+encodeURIComponent(exam)+"&grade="+encodeURIComponent(g)+versionParam(cached)+sinceParam(cached)});
   const now=Date.now();
-  const entry=result.notModified&&cached?{...cached,validatedAt:now}
-   :{data:{items:result.items||[],gpa:result.gpaByStudent||{},publishedIds:result.publishedIds||[]},versions:result.versions,fetchedAt:now,validatedAt:now};
+  let entry;
+  if(cached&&(result.notModified||Array.isArray(result.delta))){
+   // Merge marks changed since the last sync into the cached sheet.
+   const items=[...cached.data.items];
+   for(const mark of result.delta||[]){
+    const i=items.findIndex(x=>x.studentId===mark.studentId&&x.subjectId===mark.subjectId);
+    if(i>=0)items[i]=mark;else items.push(mark);
+   }
+   entry={...cached,validatedAt:now,since:result.since||cached.since,ticket:result.ticket||cached.ticket,ticketAt:result.ticket?now:cached.ticketAt,
+    data:{items,gpa:result.gpaByStudent||cached.data.gpa,publishedIds:result.publishedIds||cached.data.publishedIds}};
+  }else entry={data:{items:result.items||[],gpa:result.gpaByStudent||{},publishedIds:result.publishedIds||[]},
+   versions:result.versions,since:result.since,ticket:result.ticket,ticketAt:now,fetchedAt:now,validatedAt:now};
   cacheSet(key,entry);
   return {entry,key,cached};
  }
@@ -172,8 +184,8 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
  function refreshServerGpa(){
   if(!examId||grade==="all")return;
   const requested=examId+"|"+grade;
-  loadSheet(examId,grade)
-   .then(({entry})=>{if(requested===examIdRef.current){setServerGpa(entry.data.gpa);setPublishedIds(new Set(entry.data.publishedIds))}})
+  loadSheet(examId,grade,{renew:true})
+   .then(({entry})=>{if(requested===examIdRef.current)applySheet(entry,sheetCacheKey(examId,grade))})
    .catch(()=>{});
  }
  // Re-check locks whenever a result is published or unpublished.
@@ -196,19 +208,11 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
   try{
    for(let i=0;i<valid.ready.length;i+=50){
     const batch=valid.ready.slice(i,i+50);
-    // Existing authenticated batch endpoint; validation and staff permissions stay server-side.
-    const versionKey=K.classMarks(examId,grade),cachedSheet=cachePeek(sheetCacheKey(examId,grade));
-    const knownVersions=cachedSheet?.versions?.[versionKey]!==undefined?{[versionKey]:cachedSheet.versions[versionKey]}:undefined;
-    const result=await mutate("marks.batch",{examId,grade,entries:batch,...(knownVersions?{knownVersions}:{})});
-    // Our own save: keep the cached sheet valid when nobody else changed this class meanwhile.
-    const latest=cachePeek(sheetCacheKey(examId,grade));
-    if(latest&&result?.versions?.[versionKey]&&latest.versions?.[versionKey]===knownVersions?.[versionKey])
-     cacheSet(sheetCacheKey(examId,grade),{...latest,versions:{...latest.versions,[versionKey]:result.versions[versionKey]}});
+    // One write per cell. The signed ticket from the sheet load carries permissions;
+    // if it expired or permissions/publication changed, get a new one and retry once.
+    const result=await sendMarks(batch);
     if(!result)throw Error("Network or validation error. Your edits are still here.");
     savedCount+=batch.length;
-    // The save response carries fresh GPA and rank for this class, computed from the
-    // changed students only, so no separate whole-sheet read is needed.
-    if(result.gpaByStudent&&requestedSheet===examIdRef.current)setServerGpa(old=>({...old,...result.gpaByStudent}));
     setSheet(old=>{
      const next=[...old];
      for(const item of batch){
@@ -227,13 +231,36 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
   }catch(e){setError("Auto-save failed: "+e.message+" · Changes kept locally. Retry when ready.")}
   finally{
    savingRef.current=false;setSending(false);
-   if(savedCount)setAttempt(a=>a+1); // pick up edits typed while the request was in flight
+   if(savedCount){
+    setAttempt(a=>a+1); // pick up edits typed while the request was in flight
+    // GPA and rank need other subjects' marks, so they come from the next sync,
+    // shortly after typing stops, not from every save.
+    clearTimeout(gpaTimer.current);
+    gpaTimer.current=setTimeout(()=>{if(requestedSheet===examIdRef.current)refreshServerGpa()},GPA_REFRESH_MS);
+   }
+  }
+ }
+ async function sendMarks(batch,retried=false){
+  const key=sheetCacheKey(examId,grade);
+  let entry=cachePeek(key);
+  if(!entry?.ticket||Date.now()-(entry.ticketAt||0)>TICKET_RENEW_MS)entry=(await loadSheet(examId,grade,{renew:true})).entry;
+  try{
+   return await request("",{body:{action:"marks.save",ticket:entry.ticket,entries:batch}});
+  }catch(e){
+   if(e.code!=="ticket-stale"||retried)throw e;
+   const renewed=(await loadSheet(examId,grade,{renew:true})).entry;
+   applySheet(renewed,key);
+   // Students locked meanwhile (published) are no longer in the ticket; drop them.
+   const allowed=batch.filter(x=>!(renewed.data.publishedIds||[]).includes(x.studentId));
+   if(!allowed.length)throw Error("Result was published; these marks are locked");
+   return sendMarks(allowed,true);
   }
  }
  // Autosave: edits show at once and are sent together once typing pauses for
  // AUTOSAVE_IDLE_MS, and at least every AUTOSAVE_MAX_WAIT_MS while typing goes on.
  // One request carries many cells, and each request costs the same few reads.
- const firstPendingAt=useRef(0),editsRef=useRef(edits);editsRef.current=edits;
+ const firstPendingAt=useRef(0),editsRef=useRef(edits),gpaTimer=useRef(null);editsRef.current=edits;
+ useEffect(()=>()=>clearTimeout(gpaTimer.current),[]);
  useEffect(()=>{
   if(!Object.keys(edits).length){firstPendingAt.current=0;return;}
   if(!firstPendingAt.current)firstPendingAt.current=Date.now();

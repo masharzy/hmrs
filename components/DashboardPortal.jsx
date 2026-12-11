@@ -1,5 +1,5 @@
 "use client";
-import { cacheGet, cachePeek, cacheSet, cacheClear, isFresh, versionParam } from "../lib/client-cache.js";
+import { cacheGet, cachePeek, cacheSet, cacheClear, isFresh, versionParam, sinceParam } from "../lib/client-cache.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
@@ -187,7 +187,7 @@ export default function DashboardPortal() {
    method:opts?.body?"POST":"GET",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
    body:opts?.body?JSON.stringify(opts.body):undefined,cache:"no-store",signal:opts?.signal
   });
-  const d=await r.json();if(!r.ok)throw Error(d.error||"Server request failed");return d;
+  const d=await r.json();if(!r.ok)throw Object.assign(Error(d.error||"Server request failed"),{code:d.code,status:r.status});return d;
  }
  // Apply a route's data to the screen (from the server or from the browser cache).
  function applyRoute(entry){
@@ -227,11 +227,11 @@ export default function DashboardPortal() {
   setLoadingSection(!cached);
   try{
    const wantMarks=section==="marks"&&markModeRef.current==="individual";
-   const r=await request("dashboard.data",{params:"section="+encodeURIComponent(section)+"&date="+encodeURIComponent(chosenDate)+"&examId="+encodeURIComponent(chosenExam)+(wantMarks?"&marks=1":"")+versionParam(cached),signal:controller.signal});
+   const r=await request("dashboard.data",{params:"section="+encodeURIComponent(section)+"&date="+encodeURIComponent(chosenDate)+"&examId="+encodeURIComponent(chosenExam)+(wantMarks?"&marks=1":"")+versionParam(cached)+sinceParam(cached),signal:controller.signal});
    if(loadSequence.current===seq){
     const now=Date.now();
-    const entry=r.notModified&&cached?{...cached,validatedAt:now}
-     :{profile:r.profile,data:r.data,versions:r.versions,fetchedAt:now,validatedAt:now};
+    const entry=r.notModified&&cached?{...cached,validatedAt:now,since:r.since||cached.since}
+     :{profile:r.profile,data:r.data,versions:r.versions,since:r.since,fetchedAt:now,validatedAt:now};
     putRoute(key,entry,who.uid);
     loadedRoutes.current.add(key);
     if(!r.notModified)applyRoute(entry);
@@ -253,10 +253,10 @@ export default function DashboardPortal() {
     const key=routeKey(tab,date,examId);
     const cached=["profile","security"].includes(tab)?null:await cacheGet(user.uid+"|route|"+key);
     if(cached&&alive)applyRoute(cached);
-    const p=await request("dashboard.data",{params:"section="+encodeURIComponent(tab)+"&date="+encodeURIComponent(date)+"&examId="+encodeURIComponent(examId)+versionParam(cached)});
+    const p=await request("dashboard.data",{params:"section="+encodeURIComponent(tab)+"&date="+encodeURIComponent(date)+"&examId="+encodeURIComponent(examId)+versionParam(cached)+sinceParam(cached)});
     if(!alive||firebaseAuth().currentUser?.uid!==user.uid)return;
     const now=Date.now();
-    const entry=p.notModified&&cached?{...cached,validatedAt:now}:{profile:p.profile,data:p.data,versions:p.versions,fetchedAt:now,validatedAt:now};
+    const entry=p.notModified&&cached?{...cached,validatedAt:now,since:p.since||cached.since}:{profile:p.profile,data:p.data,versions:p.versions,since:p.since,fetchedAt:now,validatedAt:now};
     if(!p.notModified)applyRoute(entry);
     putRoute(key,entry,user.uid);
     loadedRoutes.current.add(key);
@@ -290,7 +290,7 @@ export default function DashboardPortal() {
  }
  async function mutate(action,params={}){
   // Spreadsheet auto-save is quiet: don't block navigation or flash a global banner each time.
-  const quiet=action==="marks.batch";
+  const quiet=action==="marks.batch"||action==="marks.save";
   if(!quiet){setWorking(true);setError("");setSuccess("")}
   try{
    // For frequent own writes, send the version tokens we hold so the server can hand
@@ -455,10 +455,10 @@ export default function DashboardPortal() {
    let m={items:[]};
    if(v&&cached&&isFresh(cached))m=cached.data;
    else if(v){
-    const r=await request("marks",{params:"examId="+encodeURIComponent(v)+versionParam(cached)});
+    const r=await request("marks",{params:"examId="+encodeURIComponent(v)+versionParam(cached)+sinceParam(cached)});
     const now=Date.now();
-    if(r.notModified&&cached){m=cached.data;cacheSet(ckey,{...cached,validatedAt:now})}
-    else{m={items:r.items||[]};cacheSet(ckey,{data:m,versions:r.versions,fetchedAt:now,validatedAt:now})}
+    if(r.notModified&&cached){m=cached.data;cacheSet(ckey,{...cached,validatedAt:now,since:r.since||cached.since})}
+    else{m={items:r.items||[]};cacheSet(ckey,{data:m,versions:r.versions,since:r.since,fetchedAt:now,validatedAt:now})}
    }
    if(seq!==examSequence.current)return;
    setData(o=>({...o,marks:m.items}));

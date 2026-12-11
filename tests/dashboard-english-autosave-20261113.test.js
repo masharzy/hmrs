@@ -40,7 +40,7 @@ test("marks grid debounces auto-save and has no manual save buttons",()=>{
  assert.match(grid,/All changes saved/);
  assert.match(grid,/Retry/);
  assert.match(grid,/clearSavedMarkEdits/);
- assert.match(grid,/marks.batch/);
+ assert.match(grid,/action:"marks\.save"/);
  assert.doesNotMatch(grid,/>Save Marks<\/button>/);
  assert.doesNotMatch(grid,/Save \{enNumber\(entries.length\)\} changes<\/button>/);
  assert.match(portal,/const quiet=action==="marks.batch"/);
