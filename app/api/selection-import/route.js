@@ -4,6 +4,8 @@ import {actorFrom,needRole,verifyOrigin,handleError,fail,json} from "../../../li
 import {studentKey} from "../../../lib/school-identity.js";
 import {normalizeSelectionPack,pickSelectionStudent,selectionMarksFor,importedStudent,incompleteStudentFields,
  planStreamRollChanges,SELECTION_EXAM_NAME} from "../../../lib/selection-import.js";
+import { withVersionBump } from "../../../lib/data-versions.js";
+import { K } from "../../../lib/data-version-keys.js";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -50,7 +52,7 @@ async function rollMode(store,actor,mode,confirmed){
  return json({ok:true,rollApplied:{changed,conflicts:plan.conflicts,failures}});
 }
 
-export async function POST(req){
+async function handlePost(req){
  try{
   verifyOrigin(req);
   const actor=await actorFrom(req);needRole(actor,["principal"]);
@@ -187,3 +189,6 @@ export async function POST(req){
    failures,review:conflicts,skippedSubjectRecords:summary.skippedSubjectRecords});
  }catch(e){return handleError(e)}
 }
+
+// A successful change invalidates cached dashboard data that depends on it.
+export const POST=withVersionBump(handlePost,[K.students,K.exams,K.marks,K.admissions,K.users,K.publicationsAll]);

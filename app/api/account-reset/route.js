@@ -2,6 +2,8 @@ import { adminAuth, db } from "../../../lib/firebase-admin";
 import { actorFrom, fail, json, verifyOrigin, cleanText } from "../../../lib/server-auth";
 import { normalizePin, normalizePhone, makePinCredential } from "../../../lib/phone-pin";
 import { studentPhoneOwners, addStudentPhoneOwner } from "../../../lib/student-phone-sharing.js";
+import { withVersionBump } from "../../../lib/data-versions.js";
+import { K } from "../../../lib/data-version-keys.js";
 export const runtime="nodejs",dynamic="force-dynamic";
 const canReset=actor=>["principal","assistant_principal","staff_manager"].includes(actor.role);
 export async function GET(req){
@@ -13,7 +15,7 @@ export async function GET(req){
   return json({items});
  }catch(e){return fail(e?.status?e.message:"অ্যাকাউন্ট তালিকা আনা যায়নি",e?.status||503)}
 }
-export async function POST(req){
+async function handlePost(req){
  try{
   verifyOrigin(req);const actor=await actorFrom(req);if(!canReset(actor))return fail("আপনার অ্যাকাউন্ট PIN রিসেটের অনুমতি নেই",403);
   if(Number(req.headers.get("content-length")||0)>2500)return fail("অনুরোধটি অনেক বড়",413);
@@ -48,3 +50,6 @@ export async function POST(req){
   return json({ok:true});
  }catch(e){console.error("PIN reset:",String(e?.code||"request-failed").slice(0,48));return fail(e?.status?e.message:"PIN রিসেট করা যায়নি",e?.status||503)}
 }
+
+// A successful change invalidates cached dashboard data that depends on it.
+export const POST=withVersionBump(handlePost,[K.users]);

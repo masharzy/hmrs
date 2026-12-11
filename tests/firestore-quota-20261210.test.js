@@ -102,6 +102,6 @@ test("a save reads the class summary instead of the class marks, and sheets are 
  assert.match(route,/const missing=group\.filter\(s=>!known\[s\.id\]\?\.scores\)/,"marks are queried only for students missing from the summary");
  assert.match(route,/summaryEntry\(student,report,subjectMap\.get\(student\.id\)\|\|\{\}\)/,"the grid stores scores in the summary");
  const grid=read("components/ResultEntryGrid.jsx");
- assert.match(grid,/cached=freshSheet\(key\)/);
- assert.match(read("components/DashboardPortal.jsx"),/examMarksCache\.get\(v\)/);
+ assert.match(grid,/cacheGet\(key\)/);
+ assert.match(read("components/DashboardPortal.jsx"),/const ckey=examCacheKey\(v\),cached=v\?await cacheGet\(ckey\):null/);
 });

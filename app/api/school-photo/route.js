@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { actorFrom, fail, handleError, json, verifyOrigin } from "../../../lib/server-auth";
 import { db } from "../../../lib/firebase-admin";
 import { uploadImageToImgBB } from "../../../lib/imgbb.js";
+import { withVersionBump } from "../../../lib/data-versions.js";
+import { K } from "../../../lib/data-version-keys.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +15,7 @@ function imageType(buf) {
   return null;
 }
 
-export async function POST(req) {
+async function handlePost(req) {
   try {
     verifyOrigin(req);
     const actor = await actorFrom(req);
@@ -49,3 +51,6 @@ export async function POST(req) {
     return json({ ok: true, photoUrl });
   } catch (e) { return handleError(e); }
 }
+
+// A successful change invalidates cached dashboard data that depends on it.
+export const POST=withVersionBump(handlePost,[K.settings]);

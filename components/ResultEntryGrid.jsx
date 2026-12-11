@@ -8,6 +8,8 @@ import {formatResultGpa} from "../lib/result-display.js";
 import {examScopeGrade,examAppliesToStudent,examScopeLabel} from "../lib/exam-scope.js";
 import { allowedSubjects } from "../lib/staff-permissions.js";
 import { toAsciiDigits } from "../lib/bangla-numbers";
+import { cacheGet, cachePeek, cacheSet, isFresh, versionParam } from "../lib/client-cache.js";
+import { K } from "../lib/data-version-keys.js";
 import {enGrade,enStream,enNumber,enPart} from "../lib/result-english.js";
 import {pendingMarkBatch,clearSavedMarkEdits} from "../lib/marks-autosave.js";
 
@@ -30,12 +32,6 @@ function displayGroups(specs){
  }
  return [...map.values()].map(group=>({...group,parts:[...group.parts.values()]}));
 }
-// Class sheets survive tab switches and remounts for a few minutes, so moving between
-// sections or classes does not re-read the class's marks. Saves update the cached copy.
-const SHEET_TTL_MS=5*60*1000;
-const sheetCache=new Map();
-const freshSheet=key=>{const hit=sheetCache.get(key);return hit&&Date.now()-hit.at<SHEET_TTL_MS?hit:null};
-
 export default function ResultEntryGrid({exams,examId,onExamChange,students,actor,request,mutate,working,publicationTick=0}){
  const [grade,setGrade]=useState("6"),[group,setGroup]=useState(""),[subjectId,setSubjectId]=useState("");
  const [sheet,setSheet]=useState([]),[edits,setEdits]=useState({}),[serverGpa,setServerGpa]=useState({});
@@ -75,28 +71,42 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
  })),[rows,sheet,edits]);
  const studentRanks=useMemo(()=>buildCohortRankings(rows.map(student=>({student,report:studentGpas.get(student.id)}))),[rows,studentGpas]);
  useEffect(()=>{setSubjectId("");setEdits({});setError("");setSaved("")},[grade,group]);
+ // Class sheets are kept in the browser (IndexedDB) with the server's version tokens.
+ // Opening a class shows the cached sheet and asks the server only whether it changed:
+ // a few small reads instead of the class's marks and roster.
+ const sheetCacheKey=(exam,g)=>(actor?.uid||"")+"|sheet|"+exam+"|"+g;
+ function applySheet(entry,key){
+  sheetKeyRef.current=key;
+  setSheet(entry.data.items);setServerGpa(entry.data.gpa);setPublishedIds(new Set(entry.data.publishedIds));
+ }
+ async function loadSheet(exam,g,{force=false}={}){
+  const key=sheetCacheKey(exam,g),cached=force?null:await cacheGet(key);
+  if(cached&&isFresh(cached))return {entry:cached,key};
+  const result=await request("marks",{params:"examId="+encodeURIComponent(exam)+"&grade="+encodeURIComponent(g)+versionParam(cached)});
+  const now=Date.now();
+  const entry=result.notModified&&cached?{...cached,validatedAt:now}
+   :{data:{items:result.items||[],gpa:result.gpaByStudent||{},publishedIds:result.publishedIds||[]},versions:result.versions,fetchedAt:now,validatedAt:now};
+  cacheSet(key,entry);
+  return {entry,key,cached};
+ }
  useEffect(()=>{
   let live=true;setLoading(!!examId&&grade!=="all");setError("");setSaved("");
   if(!examId||grade==="all"){setLoading(false);setSheet([]);return;}
-  const key=examId+"|"+grade,cached=freshSheet(key);
-  if(cached){
-   sheetKeyRef.current=key;setSheet(cached.items);setServerGpa(cached.gpa);setPublishedIds(new Set(cached.publishedIds));setLoading(false);
-   return ()=>{live=false};
-  }
-  request("marks",{params:"examId="+encodeURIComponent(examId)+"&grade="+encodeURIComponent(grade)})
-   .then(result=>{if(live){
-    sheetKeyRef.current=key;
-    sheetCache.set(key,{at:Date.now(),items:result.items||[],gpa:result.gpaByStudent||{},publishedIds:result.publishedIds||[]});
-    setSheet(result.items||[]);setServerGpa(result.gpaByStudent||{});setPublishedIds(new Set(result.publishedIds||[]))}})
+  const key=sheetCacheKey(examId,grade);
+  // Show the cached copy at once (if any) while it is confirmed.
+  cacheGet(key).then(cached=>{if(live&&cached){applySheet(cached,key);setLoading(false)}});
+  loadSheet(examId,grade)
+   .then(({entry})=>{if(live)applySheet(entry,key)})
    .catch(e=>{if(live)setError(e.message)})
    .finally(()=>{if(live)setLoading(false)});
   return ()=>{live=false};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[examId,grade]);
+ // Keep the cached sheet in step with saves and GPA updates (same versions).
  useEffect(()=>{
-  const key=examId+"|"+grade,hit=sheetCache.get(key);
+  const key=sheetCacheKey(examId,grade),hit=cachePeek(key);
   if(loading||sheetKeyRef.current!==key||!hit)return;
-  sheetCache.set(key,{...hit,items:sheet,gpa:serverGpa,publishedIds:[...publishedIds]});
+  cacheSet(key,{...hit,data:{items:sheet,gpa:serverGpa,publishedIds:[...publishedIds]}});
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[sheet,serverGpa,publishedIds]);
  const entries=useMemo(()=>Object.entries(edits).map(([key,scores])=>{
@@ -148,8 +158,8 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
  function refreshServerGpa(){
   if(!examId||grade==="all")return;
   const requested=examId+"|"+grade;
-  request("marks",{params:"examId="+encodeURIComponent(examId)+"&grade="+encodeURIComponent(grade)})
-   .then(result=>{if(requested===examIdRef.current){setServerGpa(result.gpaByStudent||{});setPublishedIds(new Set(result.publishedIds||[]))}})
+  loadSheet(examId,grade)
+   .then(({entry})=>{if(requested===examIdRef.current){setServerGpa(entry.data.gpa);setPublishedIds(new Set(entry.data.publishedIds))}})
    .catch(()=>{});
  }
  // Re-check locks whenever a result is published or unpublished.
@@ -172,7 +182,13 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
    for(let i=0;i<valid.ready.length;i+=50){
     const batch=valid.ready.slice(i,i+50);
     // Existing authenticated batch endpoint; validation and staff permissions stay server-side.
-    const result=await mutate("marks.batch",{examId,entries:batch});
+    const versionKey=K.classMarks(examId,grade),cachedSheet=cachePeek(sheetCacheKey(examId,grade));
+    const knownVersions=cachedSheet?.versions?.[versionKey]!==undefined?{[versionKey]:cachedSheet.versions[versionKey]}:undefined;
+    const result=await mutate("marks.batch",{examId,entries:batch,...(knownVersions?{knownVersions}:{})});
+    // Our own save: keep the cached sheet valid when nobody else changed this class meanwhile.
+    const latest=cachePeek(sheetCacheKey(examId,grade));
+    if(latest&&result?.versions?.[versionKey]&&latest.versions?.[versionKey]===knownVersions?.[versionKey])
+     cacheSet(sheetCacheKey(examId,grade),{...latest,versions:{...latest.versions,[versionKey]:result.versions[versionKey]}});
     if(!result)throw Error("Network or validation error. Your edits are still here.");
     savedCount+=batch.length;
     // The save response carries fresh GPA and rank for this class, computed from the

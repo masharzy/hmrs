@@ -18,6 +18,13 @@ export default function SiteHeader(){
     const sequence=++checkSequence;
     setSignedIn(null);
     if(!user){setSignedIn(false);return;}
+    // The header only needs to know whether the account is a valid portal user. Remember
+    // the answer for this browser tab for 10 minutes instead of asking on every page.
+    const memoKey="hmrs-identity:"+user.uid;
+    try{
+     const memo=JSON.parse(sessionStorage.getItem(memoKey)||"null");
+     if(memo&&Date.now()-memo.at<10*60*1000){setSignedIn(memo.ok);return;}
+    }catch{}
     try{
      const token=await user.getIdToken();
      const response=await fetch("/api/portal?resource=identity",{
@@ -27,7 +34,9 @@ export default function SiteHeader(){
      const payload=await response.json();
      if(sequence!==checkSequence)return;
      const allowedRoles=["principal","assistant_principal","staff_manager","class_teacher","teacher","student","guardian"];
-     setSignedIn(response.ok&&allowedRoles.includes(payload?.actor?.role));
+     const ok=response.ok&&allowedRoles.includes(payload?.actor?.role);
+     try{sessionStorage.setItem(memoKey,JSON.stringify({ok,at:Date.now()}))}catch{}
+     setSignedIn(ok);
     }catch{
      if(sequence===checkSequence)setSignedIn(false);
     }

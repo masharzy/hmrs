@@ -1,4 +1,5 @@
 "use client";
+import { cacheGet, cachePeek, cacheSet, cacheClear, isFresh, versionParam } from "../lib/client-cache.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
@@ -139,10 +140,6 @@ function PrincipalGuardianActions({student,request}){
   <p className="muted text-xs mb-0">{operator?operator+" নির্বাচিত": "SMS পাঠাতে SIM/অপারেটর নির্বাচন করুন"}। ফোনের SMS অ্যাপে SIM নিশ্চিত করে শিক্ষক Send করবেন।</p>
  </div>;
 }
-// Whole-exam marks are large; keep them for a few minutes across tab switches and remounts.
-const EXAM_MARKS_TTL_MS=5*60*1000;
-const examMarksCache=new Map();
-
 export default function DashboardPortal() {
  const router=useRouter(),pathname=usePathname();
  const tab=pathname?.split("/")[2]||"overview";
@@ -192,6 +189,22 @@ export default function DashboardPortal() {
   });
   const d=await r.json();if(!r.ok)throw Error(d.error||"Server request failed");return d;
  }
+ // Apply a route's data to the screen (from the server or from the browser cache).
+ function applyRoute(entry){
+  if(entry?.profile)setProfile(entry.profile);
+  if(!entry?.data)return;
+  setData(old=>({...old,...entry.data}));
+  const settings=entry.data.settings;
+  if(settings){setPhoto(settings.photoUrl||"");setPhoto2(settings.photoUrl2||"");setSubtitle(settings.subtitle||"");setStaffGeofenceForm({latitude:settings.staffGeofenceLatitude??"",longitude:settings.staffGeofenceLongitude??"",radiusMeters:String(settings.staffGeofenceRadiusMeters||150)});setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,schoolProfileValue(settings,k,old[k])]))}));setDonors(Array.isArray(settings.donors)?settings.donors:[])}
+ }
+ // Store a route in memory and, when the server gave version tokens, in IndexedDB.
+ function putRoute(key,entry,uid=actor?.uid||activeUid.current){
+  routeCache.current.set(key,entry);
+  if(uid&&entry?.versions)cacheSet(uid+"|route|"+key,entry);
+ }
+ // Load a dashboard section. Cached data is shown at once and confirmed with the
+ // server's version tokens: when nothing changed the server reads only a few small
+ // version documents instead of students and marks.
  async function refresh(who=actor,chosenDate=date,chosenExam=examId,section=tab,force=false){
   if(!who)return;
   const key=routeKey(section,chosenDate,chosenExam);
@@ -199,59 +212,54 @@ export default function DashboardPortal() {
    activeRouteRequest.current?.abort();
    ++loadSequence.current;routeCache.current.set(key,{data:{}});setLoadingSection(false);return;
   }
-  if(!force && routeCache.current.has(key)){
-   activeRouteRequest.current?.abort();
-   // Invalidate any older in-flight route request before restoring cached data.
-   ++loadSequence.current;
-   setLoadingSection(false);
-   const cached=routeCache.current.get(key);
-   if(cached.profile)setProfile(cached.profile);
-   if(cached.data){
-    setData(old=>({...old,...cached.data}));
-    if(cached.data.settings){setPhoto(cached.data.settings.photoUrl||"");setPhoto2(cached.data.settings.photoUrl2||"");setSubtitle(cached.data.settings.subtitle||"");setStaffGeofenceForm({latitude:cached.data.settings.staffGeofenceLatitude??"",longitude:cached.data.settings.staffGeofenceLongitude??"",radiusMeters:String(cached.data.settings.staffGeofenceRadiusMeters||150)});setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,schoolProfileValue(cached.data.settings,k,old[k])]))}));setDonors(Array.isArray(cached.data.settings.donors)?cached.data.settings.donors:[])}
-   }
-   return;
-  }
   activeRouteRequest.current?.abort();
+  const seq=++loadSequence.current;
+  const memoryEntry=routeCache.current.get(key);
+  // Entries without versions (sections that are not cached server-side) stay in memory as before.
+  if(!force&&memoryEntry&&(!memoryEntry.versions||isFresh(memoryEntry))){
+   setLoadingSection(false);applyRoute(memoryEntry);return;
+  }
+  const cached=force?null:(memoryEntry?.versions?memoryEntry:await cacheGet(who.uid+"|route|"+key));
+  if(loadSequence.current!==seq)return;
+  if(cached)applyRoute(cached);
   const controller=new AbortController();
   activeRouteRequest.current=controller;
-  const seq=++loadSequence.current;
-  setLoadingSection(true);
+  setLoadingSection(!cached);
   try{
    const wantMarks=section==="marks"&&markModeRef.current==="individual";
-   const r=await request("dashboard.data",{params:"section="+encodeURIComponent(section)+"&date="+encodeURIComponent(chosenDate)+"&examId="+encodeURIComponent(chosenExam)+(wantMarks?"&marks=1":""),signal:controller.signal});
+   const r=await request("dashboard.data",{params:"section="+encodeURIComponent(section)+"&date="+encodeURIComponent(chosenDate)+"&examId="+encodeURIComponent(chosenExam)+(wantMarks?"&marks=1":"")+versionParam(cached),signal:controller.signal});
    if(loadSequence.current===seq){
-    routeCache.current.set(key,{profile:r.profile,data:r.data});
+    const now=Date.now();
+    const entry=r.notModified&&cached?{...cached,validatedAt:now}
+     :{profile:r.profile,data:r.data,versions:r.versions,fetchedAt:now,validatedAt:now};
+    putRoute(key,entry,who.uid);
     loadedRoutes.current.add(key);
-    if(r.profile)setProfile(r.profile);
-    if(r.data){
-     setData(old=>({...old,...r.data}));
-     if(r.data.settings){setPhoto(r.data.settings.photoUrl||"");setPhoto2(r.data.settings.photoUrl2||"");setSubtitle(r.data.settings.subtitle||"");setStaffGeofenceForm({latitude:r.data.settings.staffGeofenceLatitude??"",longitude:r.data.settings.staffGeofenceLongitude??"",radiusMeters:String(r.data.settings.staffGeofenceRadiusMeters||150)});setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,schoolProfileValue(r.data.settings,k,old[k])]))}));setDonors(Array.isArray(r.data.settings.donors)?r.data.settings.donors:[])}
-    }
+    if(!r.notModified)applyRoute(entry);
    }
   }finally{if(loadSequence.current===seq)setLoadingSection(false);if(activeRouteRequest.current===controller)activeRouteRequest.current=null}
  }
  useEffect(()=>{
   let alive=true,unsubscribe=()=>{};
   try{unsubscribe=onAuthStateChanged(firebaseAuth(),async user=>{
-   if(!user){activeUid.current="";activeRouteRequest.current?.abort();routeCache.current.clear();router.replace("/login/student");return;}
+   if(!user){activeUid.current="";activeRouteRequest.current?.abort();routeCache.current.clear();cacheClear();router.replace("/login/student");return;}
    if(activeUid.current&&activeUid.current!==user.uid){
-    activeRouteRequest.current?.abort();routeCache.current.clear();loadedRoutes.current.clear();
+    activeRouteRequest.current?.abort();routeCache.current.clear();loadedRoutes.current.clear();cacheClear();
     ++loadSequence.current;setActor(null);setProfile(null);setBusy(true);
     setData({students:[],admissions:[],attendance:[],exams:[],marks:[],ledger:[],notices:[],routines:[],users:[],staffAttendance:[],staffUsers:[],staffLeaveRequests:[],staffLeaveBalances:[],settings:{}});
    }
    if(activeUid.current===user.uid&&routeCache.current.has(routeKey(tab,date,examId)))return;
    activeUid.current=user.uid;
    try{
-    const p=await request("dashboard.data",{params:"section="+encodeURIComponent(tab)+"&date="+encodeURIComponent(date)+"&examId="+encodeURIComponent(examId)});
+    const key=routeKey(tab,date,examId);
+    const cached=["profile","security"].includes(tab)?null:await cacheGet(user.uid+"|route|"+key);
+    if(cached&&alive)applyRoute(cached);
+    const p=await request("dashboard.data",{params:"section="+encodeURIComponent(tab)+"&date="+encodeURIComponent(date)+"&examId="+encodeURIComponent(examId)+versionParam(cached)});
     if(!alive||firebaseAuth().currentUser?.uid!==user.uid)return;
-    if(p.profile)setProfile(p.profile);
-    if(p.data){
-     setData(old=>({...old,...p.data}));
-     if(p.data.settings){setPhoto(p.data.settings.photoUrl||"");setPhoto2(p.data.settings.photoUrl2||"");setSubtitle(p.data.settings.subtitle||"");setStaffGeofenceForm({latitude:p.data.settings.staffGeofenceLatitude??"",longitude:p.data.settings.staffGeofenceLongitude??"",radiusMeters:String(p.data.settings.staffGeofenceRadiusMeters||150)});setSchoolProfiles(old=>({...old,...Object.fromEntries(Object.keys(old).map(k=>[k,schoolProfileValue(p.data.settings,k,old[k])]))}));setDonors(Array.isArray(p.data.settings.donors)?p.data.settings.donors:[])}
-    }
-    routeCache.current.set(routeKey(tab,date,examId),{profile:p.profile,data:p.data});
-    loadedRoutes.current.add(routeKey(tab,date,examId));
+    const now=Date.now();
+    const entry=p.notModified&&cached?{...cached,validatedAt:now}:{profile:p.profile,data:p.data,versions:p.versions,fetchedAt:now,validatedAt:now};
+    if(!p.notModified)applyRoute(entry);
+    putRoute(key,entry,user.uid);
+    loadedRoutes.current.add(key);
     setActor(p.actor);setBusy(false);
    }catch(e){if(alive){setError(e.message);setBusy(false)}}
   })}catch(e){setError(e.message);setBusy(false)}
@@ -266,12 +274,35 @@ export default function DashboardPortal() {
   refresh(actor,date,examId,tab).catch(e=>{if(e?.name!=="AbortError")setError(e.message)});
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[actor?.uid,tab]);
+ const examCacheKey=v=>(actor?.uid||activeUid.current)+"|exam|"+v;
+ function knownFor(versionKey){
+  for(const entry of routeCache.current.values())
+   if(entry?.versions?.[versionKey]!==undefined)return {[versionKey]:entry.versions[versionKey]};
+  return {};
+ }
+ function adoptVersions(sent,returned){
+  if(!returned)return;
+  for(const [key,entry] of routeCache.current){
+   if(!entry?.versions)continue;
+   const keys=Object.keys(returned).filter(k=>entry.versions[k]!==undefined&&entry.versions[k]===sent[k]);
+   if(keys.length)putRoute(key,{...entry,versions:{...entry.versions,...Object.fromEntries(keys.map(k=>[k,returned[k]]))}});
+  }
+ }
  async function mutate(action,params={}){
   // Spreadsheet auto-save is quiet: don't block navigation or flash a global banner each time.
   const quiet=action==="marks.batch";
   if(!quiet){setWorking(true);setError("");setSuccess("")}
   try{
-   const r=await request("",{body:{action,...params}});
+   // For frequent own writes, send the version tokens we hold so the server can hand
+   // back new ones; our cached copy (already updated below) then stays valid.
+   const sent={...(params.knownVersions||{})};
+   if(action==="attendance.set"&&params.date)Object.assign(sent,knownFor("att~"+params.date));
+   if(action==="marks.set"&&params.examId){
+    const examEntry=cachePeek(examCacheKey(params.examId));
+    Object.assign(sent,examEntry?.versions?.["mx~"+params.examId]!==undefined?{["mx~"+params.examId]:examEntry.versions["mx~"+params.examId]}:knownFor("mx~"+params.examId));
+   }
+   const r=await request("",{body:{action,...params,...(Object.keys(sent).length?{knownVersions:sent}:{})}});
+   adoptVersions(sent,r.versions);
    if(!quiet)setSuccess(r.notification?.message || "Changes saved successfully");
    if(action==="attendance.set"){
     const key=routeKey("attendance",params.date,examId);
@@ -279,7 +310,7 @@ export default function DashboardPortal() {
     const record={studentId:params.studentId,date:params.date,status:params.status};
     const items=[...(current?.data?.attendance||data.attendance||[]).filter(v=>v.studentId!==params.studentId),record];
     setData(old=>({...old,attendance:items}));
-    if(current)routeCache.current.set(key,{...current,data:{...current.data,attendance:items}});
+    if(current)putRoute(key,{...current,data:{...current.data,attendance:items}});
     routeCache.current.delete("overview");
     return r;
    }
@@ -289,13 +320,15 @@ export default function DashboardPortal() {
     const record={studentId:params.studentId,subjectId:params.subjectId,examId:params.examId,scores:params.scores};
     const items=[...(current?.data?.marks||data.marks||[]).filter(v=>!(v.studentId===params.studentId&&v.subjectId===params.subjectId)),record];
     setData(old=>({...old,marks:items}));
-    if(current)routeCache.current.set(key,{...current,data:{...current.data,marks:items}});
-    const cachedExam=examMarksCache.get(params.examId);
-    if(cachedExam)examMarksCache.set(params.examId,{...cachedExam,data:{...cachedExam.data,items}});
+    if(current)putRoute(key,{...current,data:{...current.data,marks:items}});
+    const examEntry=cachePeek(examCacheKey(params.examId));
+    if(examEntry){
+     const mx="mx~"+params.examId,fresh=r.versions?.[mx]&&examEntry.versions?.[mx]===sent[mx];
+     cacheSet(examCacheKey(params.examId),{...examEntry,data:{...examEntry.data,items},versions:fresh?{...examEntry.versions,[mx]:r.versions[mx]}:examEntry.versions});
+    }
     return r;
    }
    if(action==="marks.batch"){
-    examMarksCache.delete(params.examId);
     const key=routeKey("marks",date,params.examId);
     const current=routeCache.current.get(key);
     const existing=[...(current?.data?.marks||data.marks||[])];
@@ -305,7 +338,7 @@ export default function DashboardPortal() {
      if(index>=0)existing[index]=row;else existing.push(row);
     }
     setData(old=>({...old,marks:existing}));
-    if(current)routeCache.current.set(key,{...current,data:{...current.data,marks:existing}});
+    if(current)putRoute(key,{...current,data:{...current.data,marks:existing}});
     return r;
    }
    if(action==="account.update"&&r.relogin){await signOut(firebaseAuth());router.replace("/login/principal");return r;}
@@ -319,9 +352,12 @@ export default function DashboardPortal() {
      ?previous.filter(row=>row.id!==(r.id||params.id))
      :[item,...previous.filter(row=>row.id!==item.id)];
     setData(old=>({...old,[section]:updated}));
-    routeCache.current.set(section,{...current,data:{...current?.data,[section]:updated}});
+    putRoute(section,{...current,data:{...current?.data,[section]:updated}});
     return r;
    }
+   // An individual publish changes no list on screen: the publish controls and the
+   // marks grid (via publicationTick) update their own state.
+   if(action==="result.publish")return r;
    const affected=action.startsWith("student.")?["students","attendance","marks","finance","overview","admissions"]
     :action.startsWith("application.")?["admissions","students","overview","attendance","marks"]
     :action.startsWith("payment.")?["admissions","finance"]
@@ -405,7 +441,7 @@ export default function DashboardPortal() {
    setData(o=>({...o,attendance:att.items}));
    const key=routeKey("attendance",v,examId);
    const current=routeCache.current.get(key);
-   routeCache.current.set(key,{...current,data:{...current?.data,students,attendance:att.items}});
+   putRoute(key,{...current,data:{...current?.data,students,attendance:att.items}});
   }catch(e){if(seq===dateSequence.current)setError(e.message)}
   finally{if(seq===dateSequence.current)setChangingDate(false)}
  }
@@ -414,14 +450,21 @@ export default function DashboardPortal() {
   setChangingExam(true);
   setData(o=>({...o,marks:[]}));
   try{
-   const hit=v&&examMarksCache.get(v);
-   const m=!v?{items:[]}:hit&&Date.now()-hit.at<EXAM_MARKS_TTL_MS?hit.data:await request("marks",{params:"examId="+encodeURIComponent(v)});
-   if(v&&m!==hit?.data)examMarksCache.set(v,{at:Date.now(),data:m});
+   // Whole-exam marks: browser cache confirmed with version tokens (see refresh()).
+   const ckey=examCacheKey(v),cached=v?await cacheGet(ckey):null;
+   let m={items:[]};
+   if(v&&cached&&isFresh(cached))m=cached.data;
+   else if(v){
+    const r=await request("marks",{params:"examId="+encodeURIComponent(v)+versionParam(cached)});
+    const now=Date.now();
+    if(r.notModified&&cached){m=cached.data;cacheSet(ckey,{...cached,validatedAt:now})}
+    else{m={items:r.items||[]};cacheSet(ckey,{data:m,versions:r.versions,fetchedAt:now,validatedAt:now})}
+   }
    if(seq!==examSequence.current)return;
    setData(o=>({...o,marks:m.items}));
    const key=routeKey("marks",date,v);
    const current=routeCache.current.get(key);
-   routeCache.current.set(key,{...current,data:{...current?.data,students,exams,marks:m.items}});
+   putRoute(key,{...current,data:{...current?.data,students,exams,marks:m.items}});
   }catch(e){if(seq===examSequence.current)setError(e.message)}
   finally{if(seq===examSequence.current)setChangingExam(false)}
  }

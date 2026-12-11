@@ -1,5 +1,7 @@
 import { db } from "../../../lib/firebase-admin";
 import { actorFrom,fail,json,verifyOrigin } from "../../../lib/server-auth";
+import { withVersionBump } from "../../../lib/data-versions.js";
+import { K } from "../../../lib/data-version-keys.js";
 export const runtime="nodejs",dynamic="force-dynamic";
 export async function GET(req){
  try{
@@ -16,7 +18,7 @@ export async function GET(req){
   }))});
  }catch(e){return fail(e?.status?e.message:"লক তালিকা পাওয়া যায়নি",e?.status||503)}
 }
-export async function POST(req){
+async function handlePost(req){
  try{
   verifyOrigin(req);
   const actor=await actorFrom(req);
@@ -44,3 +46,6 @@ export async function POST(req){
   return json({ok:true});
  }catch(e){return fail(e?.status?e.message:"আনলক করা যায়নি",e?.status||503)}
 }
+
+// A successful change invalidates cached dashboard data that depends on it.
+export const POST=withVersionBump(handlePost,[K.users]);

@@ -3,9 +3,11 @@ import { db } from "../../../lib/firebase-admin";
 import { normalizePhone, normalizePin, makePinCredential } from "../../../lib/phone-pin";
 import { parseBanglaNumber } from "../../../lib/bangla-numbers";
 import { verifyOrigin, fail, json, cleanText } from "../../../lib/server-auth";
+import { withVersionBump } from "../../../lib/data-versions.js";
+import { K } from "../../../lib/data-version-keys.js";
 export const runtime="nodejs",dynamic="force-dynamic";
 const digits=value=>String(value||"").replace(/[০-৯]/g,d=>"০১২৩৪৫৬৭৮৯".indexOf(d)).replace(/[^0-9]/g,"");
-export async function POST(req){
+async function handlePost(req){
  try{
   verifyOrigin(req);
   if(Number(req.headers.get("content-length")||0)>5000)return fail("অনুরোধটি অনেক বড়",413);
@@ -50,3 +52,6 @@ export async function POST(req){
   return json({ok:true,message:"আবেদন জমা হয়েছে। প্রধান শিক্ষক বা সহকারী প্রধান শিক্ষক যাচাই করে অনুমোদন দিলে লগইন করতে পারবেন।"});
  }catch(error){console.error("Guardian registration:",String(error?.code||"request-failed").slice(0,48));return fail(error?.status?error.message:"আবেদন জমা দেওয়া যায়নি",error?.status||503)}
 }
+
+// A successful change invalidates cached dashboard data that depends on it.
+export const POST=withVersionBump(handlePost,[K.students,K.users]);

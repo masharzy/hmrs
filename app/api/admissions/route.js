@@ -6,9 +6,11 @@ import { db } from "../../../lib/firebase-admin";
 import { fail, handleError, json, verifyOrigin } from "../../../lib/server-auth";
 import { normalizeAdmissionData, validateAdmission, firstInvalidStep, validateAdmissionPin } from "../../../lib/admission-validation";
 import {normalizePin,makePinCredential} from "../../../lib/phone-pin";
+import { withVersionBump } from "../../../lib/data-versions.js";
+import { K } from "../../../lib/data-version-keys.js";
 
 export const runtime = "nodejs";
-export async function POST(req){
+async function handlePost(req){
  try{
   verifyOrigin(req);
   if(Number(req.headers.get("content-length")||0)>16000)return fail("অনুরোধটি অনেক বড়",413);
@@ -90,3 +92,6 @@ export async function POST(req){
   return json({ok:true,applicationId:doc.id,editToken:token,status:"pending"},201);
  }catch(e){return handleError(e);}
 }
+
+// A successful change invalidates cached dashboard data that depends on it.
+export const POST=withVersionBump(handlePost,[K.admissions]);

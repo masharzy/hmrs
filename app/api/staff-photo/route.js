@@ -3,6 +3,8 @@ import { actorFrom, fail, handleError, json, verifyOrigin } from "../../../lib/s
 import { db } from "../../../lib/firebase-admin";
 import { uploadImageToImgBB } from "../../../lib/imgbb.js";
 import { imageType } from "../../../lib/image-type.js";
+import { withVersionBump } from "../../../lib/data-versions.js";
+import { K } from "../../../lib/data-version-keys.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +14,7 @@ export const dynamic = "force-dynamic";
  * reaches the browser) and the HTTPS link is returned; the teacher form then saves it as
  * users/{uid}.photoUrl through the normal account.create / account.update actions.
  */
-export async function POST(req) {
+async function handlePost(req) {
   try {
     verifyOrigin(req);
     const actor = await actorFrom(req);
@@ -39,3 +41,6 @@ export async function POST(req) {
     return json({ ok: true, photoUrl });
   } catch (e) { return handleError(e); }
 }
+
+// A successful change invalidates cached dashboard data that depends on it.
+export const POST=withVersionBump(handlePost,[K.users,K.staff]);

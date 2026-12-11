@@ -8,10 +8,12 @@ import { normalizeStudentEdit } from "../../../lib/student-admin";
 import { sendAbsenceNotification } from "../../../lib/absence-notifications.js";
 import { sendPrincipalWhatsApp } from "../../../lib/whatsapp-messaging.js";
 import { getSubjects, getStudentSubjects, fourthSubjectSelection, selectedFourthSubject } from "../../../lib/academic";
-import { getDashboardData, getDashboardSummary } from "../../../lib/dashboard-data";
+import { today as dashboardToday, getDashboardData, getDashboardSummary } from "../../../lib/dashboard-data";
 import { normalizeRoutine } from "../../../lib/routines.js";
 import { gradeValues } from "../../../lib/ttl-cache.js";
 import { summaryId, summaryEntry, gpaFromSummary, applyScoreChanges } from "../../../lib/mark-summary.js";
+import { sectionKeys, marksKeys, actionKeys, sameVersions, parseKnownVersions } from "../../../lib/data-version-keys.js";
+import { readVersions, bumpVersions } from "../../../lib/data-versions.js";
 import { actorFrom, canAccessClass, classKey, cleanText, fail, handleError, json, needRole, studentKey, validGrade, verifyOrigin } from "../../../lib/server-auth";
 import { sameStudentRoll } from "../../../lib/school-identity.js";
 import {incompleteStudentFields} from "../../../lib/selection-import.js";
@@ -146,13 +148,18 @@ export async function GET(req) {
       return json({ actor, student, dues, attendance: asDocs(attendance), results });
     }
     if (resource === "dashboard.data") {
-      const result = await getDashboardData(actor,{
+      const options={
         section:u.searchParams.get("section")||"overview",
         date:u.searchParams.get("date")||undefined,
         examId:u.searchParams.get("examId")||"",
         includeMarks:u.searchParams.get("marks")==="1"
-      });
-      return json({actor,...result});
+      };
+      // Read the version tokens first: data read afterwards is never older than them.
+      const keys=sectionKeys(options.section,{...options,date:options.date||dashboardToday(),today:dashboardToday()});
+      const versions=keys?await readVersions(store,actor,keys):null;
+      if(versions&&sameVersions(parseKnownVersions(u.searchParams.get("v")),versions))return json({actor,notModified:true,versions});
+      const result = await getDashboardData(actor,options);
+      return json({actor,...result,...(versions?{versions}:{})});
     }
     if(resource==="admissions") needRole(actor,["class_teacher","principal","assistant_principal","staff_manager"]);
     else needRole(actor, allowedStaff);
@@ -208,13 +215,18 @@ export async function GET(req) {
       needRole(actor,["principal","staff_manager"]);
       const examId=cleanText(u.searchParams.get("examId"),150);
       if(!examId||examId.includes("/"))return fail("পরীক্ষা নির্বাচন করুন");
+      // Checking one student before an individual publish reads only that student.
+      const studentId=cleanText(u.searchParams.get("studentId")||"",120);
+      if(studentId.includes("/"))return fail("শিক্ষার্থী সঠিক নয়");
       const [ex,studentsSnap,marksSnap]=await Promise.all([
        store.collection("exams").doc(examId).get(),
-       store.collection("students").limit(950).get(),
-       store.collection("marks").where("examId","==",examId).limit(5000).get()
+       studentId?store.collection("students").doc(studentId).get():store.collection("students").limit(950).get(),
+       (studentId?store.collection("marks").where("examId","==",examId).where("studentId","==",studentId)
+        :store.collection("marks").where("examId","==",examId)).limit(5000).get()
       ]);
       if(!ex.exists||ex.data()?.deleted)return fail("Exam not found",404);
-      return json({examId,audit:auditExamScores(examStudents(ex.data(),asDocs(studentsSnap)),asDocs(marksSnap))});
+      const roster=studentId?(studentsSnap.exists?[{id:studentsSnap.id,...studentsSnap.data()}]:[]):asDocs(studentsSnap);
+      return json({examId,audit:auditExamScores(examStudents(ex.data(),roster),asDocs(marksSnap))});
     }
     if(resource==="guardian.requests"){
       needRole(actor,["principal","assistant_principal","staff_manager"]);
@@ -251,11 +263,13 @@ export async function GET(req) {
     }
     if (resource === "marks") {
       const examId = u.searchParams.get("examId");
-      if (!examId || examId.length > 150) return fail("পরীক্ষা নির্বাচন করুন");
+      if (!examId || examId.length > 150 || examId.includes("/")) return fail("পরীক্ষা নির্বাচন করুন");
       const gradeValue=u.searchParams.get("grade");
       if(gradeValue && !validGrade(gradeValue))return fail("সঠিক শ্রেণি নির্বাচন করুন");
       const scoped=!!gradeValue;
       const grade=scoped?parseBanglaNumber(gradeValue):null;
+      const versions=await readVersions(store,actor,marksKeys(examId,grade));
+      if(sameVersions(parseKnownVersions(u.searchParams.get("v")),versions))return json({notModified:true,versions});
       // Equality filters on two fields need no composite index. Without the grade
       // filter every class's marks for the exam were billed on each request.
       let query=store.collection("marks").where("examId","==",examId);
@@ -305,7 +319,7 @@ export async function GET(req) {
       // Students whose result is published are locked in the marks register.
       const studentIds=[...new Set([...allMarks.map(m=>m.studentId),...Object.keys(gpaByStudent)])];
       const publishedIds=examDoc.exists?[...publishedStudentIds(examDoc.data(),asDocs(pubSnap),studentIds)]:[];
-      return json({items:permitted,gpaByStudent,publishedIds});
+      return json({items:permitted,gpaByStudent,publishedIds,versions});
     }
     if (resource === "ledger") {
       needRole(actor,["principal", "assistant_principal", "class_teacher","staff_manager"]);
@@ -381,7 +395,28 @@ async function removeStudentRecords(actor,id,store,action){
 
 }
 
+// Every successful action changes the version tokens of the data it touched, so
+// browsers holding that data fetch it again. Frequent own writes (marks, attendance)
+// get their new tokens back when nothing else changed, so the writer keeps its cache.
 export async function POST(req) {
+  const ctx={};
+  const response=await handlePost(req,ctx);
+  if(!response.ok||!ctx.action||!ctx.store)return response;
+  try{
+    const known=ctx.body?.knownVersions&&typeof ctx.body.knownVersions==="object"?ctx.body.knownVersions:{};
+    const adopted=await bumpVersions(ctx.store,actionKeys(ctx.action,ctx.body,ctx),known);
+    if(!Object.keys(adopted).length)return response;
+    const payload=await response.json();
+    const headers=new Headers(response.headers);
+    headers.delete("content-length");
+    return Response.json({...payload,versions:adopted},{status:response.status,headers});
+  }catch(e){
+    console.error("Data versions:",e?.message);
+    return response;
+  }
+}
+
+async function handlePost(req,ctx) {
   let createdUid = null;
   try {
     verifyOrigin(req);
@@ -390,6 +425,7 @@ export async function POST(req) {
     const body = await req.json();
     const action = cleanText(body.action, 60);
     const store = db();
+    Object.assign(ctx,{action,body,store});
     if(action==="whatsapp.principal.send"){
       needRole(actor,["principal","staff_manager"]);
       const studentId=cleanText(body.studentId,100);
@@ -1226,6 +1262,7 @@ export async function POST(req) {
       const date = toAsciiDigits(cleanText(body.date, 15)), status = body.status;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !["present", "absent", "left_early"].includes(status)) return fail("তারিখ বা উপস্থিতি সঠিক নয়");
       const key = date + "_" + student.id;
+      ctx.date=date;
       await store.collection("attendance").doc(key).set({
         studentId: student.id, studentName: student.name, grade: student.grade,
         date, status, note: cleanText(body.note, 250),
@@ -1333,6 +1370,7 @@ export async function POST(req) {
       needRole(actor, allowedStaff);
       const student = await studentForMarks(actor, cleanText(body.studentId, 120));
       const examId = cleanText(body.examId, 150), subjectId = cleanText(body.subjectId, 80);
+      ctx.marksGrades=[student.grade];
       if(!canManageSubject(actor,student,subjectId))return fail("এই বিষয় বা শ্রেণির নম্বর দেওয়ার অনুমতি নেই",403);
       
       const exam = await store.collection("exams").doc(examId).get();
@@ -1381,6 +1419,7 @@ export async function POST(req) {
         batch.set(store.collection("marks").doc(key),{examId,studentId:student.id,subjectId,scores,grade:student.grade,updatedBy:actor.uid,updatedAt:now},{merge:true});
       }
       await batch.commit();
+      ctx.marksGrades=[...studentMap.values()].map(s=>s.grade);
       await audit(actor,action,examId+" ("+entries.length+")");
       const changed=[...new Set(entries.map(e=>cleanText(e?.studentId,120)))].map(id=>studentMap.get(id));
       const changes=entries.map(e=>({studentId:cleanText(e?.studentId,120),subjectId:cleanText(e?.subjectId,80),

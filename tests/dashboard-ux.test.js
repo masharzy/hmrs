@@ -11,7 +11,7 @@ test("the dashboard never displays repetitive route-update banner",()=>{
  assert.doesNotMatch(portal,/তথ্য হালনাগাদ হচ্ছে/);
  assert.match(portal,/showPlaceholder\?\s*<DashboardSkeleton/);
  assert.match(shell,/hmrs-top-progress/);
- assert.match(portal,/routeCache\.current\.has\(key\)/);
+ assert.match(portal,/const memoryEntry=routeCache\.current\.get\(key\)/);
  assert.match(portal,/routeCache\.current\.has\(routeKey\(tab,date,examId\)\)/);
 });
 test("all roles keep the same secure route navigation with mobile and desktop access",()=>{

@@ -79,3 +79,43 @@ Second round:
   5 minutes, and updated or dropped when marks are saved.
 
 Another teacher's changes can take up to 5 minutes to show in an open sheet.
+
+## Architecture fix, 11 December 2026: conditional reads (ETag style)
+
+Root cause of all of the above: nothing told the browser whether data had changed,
+so every screen, reload, class switch and save re-read students and marks.
+
+**How it works now**
+
+- `dataVersions/{key}` documents hold a random token per slice of data: `students`,
+  `exams`, `marks` (broad), `admissions`, `ledger`, `notices`, `routines`,
+  `settings`, `users`, `staff`, `publications`, `att~{date}`, `mx~{examId}`
+  (whole exam's marks), `mc~{examId}~{grade}` (one class's marks), `pub~{examId}`.
+  Keys and dependencies are in `lib/data-version-keys.js`.
+- Every successful write changes the tokens of what it touched: the portal POST
+  wrapper (`actionKeys`) and `withVersionBump` on the other write routes. Actions
+  that are not listed invalidate broadly, so a forgotten case costs reads, not
+  correctness. Logins do not bump versions (they only touch credential fields).
+- The browser keeps dashboard sections, marks sheets and whole-exam marks in
+  IndexedDB (`lib/client-cache.js`) with the tokens they were built from, per user,
+  cleared on sign-out. It sends the tokens back; when they match, the server
+  answers `notModified` after reading only the version documents.
+- The actor's permissions and the deployed build are part of the tokens, so a
+  role change or a new deployment refetches.
+- Own frequent writes (marks autosave, attendance) send the tokens they hold; if
+  nobody else changed that slice meanwhile, the server returns the new tokens and
+  the browser keeps its (already updated) copy.
+- Safety nets: data confirmed in the last minute is used without asking; anything
+  older than 30 minutes is fetched again in full.
+- An individual result publish checks only that student's marks and no longer
+  reloads the whole section. The site header checks identity once per 10 minutes
+  per tab.
+
+**Cost now**
+
+| Action | Reads |
+| --- | --- |
+| Open a section or class with nothing changed | 1 (user) + 2–5 (versions) |
+| Same, after another user changed it | as before, once |
+| Marks autosave | about 6 (user, exam, publication, student, summary, version check) |
+| Individual publish check | 1 exam + 1 student + that student's marks |

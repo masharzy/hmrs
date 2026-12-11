@@ -4,6 +4,8 @@ import { adminAuth, db } from "../../../lib/firebase-admin";
 import { normalizePhone, normalizePin, makePinCredential } from "../../../lib/phone-pin";
 import { installPrerequisites, classifyFirebaseFailure, checkFirebaseProjectIds, classifyInstallActionFailure } from "../../../lib/install-utils";
 import { fail, json, verifyOrigin } from "../../../lib/server-auth";
+import { withVersionBump } from "../../../lib/data-versions.js";
+import { K } from "../../../lib/data-version-keys.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,7 +44,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req) {
+async function handlePost(req) {
   let reserved = false, uid = null, completed = false;
   let nonce = "", stage = "validate";
   try {
@@ -133,3 +135,6 @@ export async function POST(req) {
     }
   }
 }
+
+// A successful change invalidates cached dashboard data that depends on it.
+export const POST=withVersionBump(handlePost,[K.students,K.exams,K.marks,K.admissions,K.users,K.settings,K.staff,K.publicationsAll]);

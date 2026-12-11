@@ -20,16 +20,16 @@ export default function ResultPublishControls({exams,examId,students,selectedStu
   return()=>{live=false};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[examId,selectedStudent,mode,exam?.published,exam?.publicationVersion]);
- async function loadAudit(){
-  const checked=await request("result.audit",{params:"examId="+encodeURIComponent(examId)});
-  setAudit(checked.audit);return checked.audit;
+ async function loadAudit(studentId=""){
+  const checked=await request("result.audit",{params:"examId="+encodeURIComponent(examId)+(studentId?"&studentId="+encodeURIComponent(studentId):"")});
+  if(!studentId)setAudit(checked.audit);return checked.audit;
  }
  async function publish(all,published){
   if(!exam||loading||working||(!all&&!selected))return;
   setLoading(true);
   try{
    if(published){
-    const checked=await loadAudit(),missing=all?checked.incomplete:checked.incomplete.filter(x=>x.studentId===selected.id);
+    const checked=await loadAudit(all?"":selected.id),missing=all?checked.incomplete:checked.incomplete.filter(x=>x.studentId===selected.id);
     if(missing.length){
      const names=missing.slice(0,8).map(x=>x.name+" — "+x.missingSubjects.slice(0,3).join(", ")).join("\n");
      if(!window.confirm(n(missing.length)+" student(s) have incomplete marks:\n"+names+
