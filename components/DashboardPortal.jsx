@@ -789,7 +789,7 @@ export default function DashboardPortal() {
          </>}
         </section>
        </>}
-       {printingAllMarksheets&&<div className="hmrs-print-all-container">{rankedResults.map(item=><div className="hmrs-print-a4-page" key={item.student.id}><StudentResultCard isAdmin boardPromoted={!!item.student.boardPromoted} exam={exam} result={item.report} marks={item.scores} metrics={null} onPrint={()=>{}}/></div>)}</div>}
+       {printingAllMarksheets&&<div className="hmrs-print-all-container">{rankedResults.map((item,index)=><div className="hmrs-print-a4-page" key={item.student.id}><Marksheet printId={"all-mark-print-"+item.student.id} student={item.student} exam={exam} report={item.report} marks={item.scores} metrics={{rank:index+1,rankOf:rankedResults.length,meritRank:item.report?.passed?item.meritPosition:null,meritOf:rankedResults.filter(x=>x.report?.passed).length}}/></div>)}</div>}
         {tab==="marks"&&<>
         <div className="hmrs-marks-toolbar"><div className="hmrs-marks-mode" role="group" aria-label="Marks entry mode">
          <button className={"btn "+(markMode==="grid"?"primary":"")} type="button" onClick={()=>switchMarkMode("grid")}>Class Marks (Excel)</button>
