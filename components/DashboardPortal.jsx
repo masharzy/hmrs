@@ -455,6 +455,21 @@ export default function DashboardPortal() {
   });
  },[resultRows]);
 
+ // Share subject-wise cohort highest marks with every printed marksheet.
+ // Bulk-print previously passed only rank fields, leaving Highest as an em dash.
+ const resultSubjectHighest=useMemo(()=>{
+  const highest={};
+  for(const item of resultRows){
+   for(const row of item.report?.rows||[]){
+    if(row.status!=="complete")continue;
+    const value=Number(row.received);
+    if(!Number.isFinite(value))continue;
+    highest[row.subjectId]=Math.max(highest[row.subjectId]??0,value);
+   }
+  }
+  return highest;
+ },[resultRows]);
+
  const selectedResultsRow=resultRows.find(x=>x.student.id===selectedResultsStudent);
  const selectedResultsMetrics=useMemo(()=>{if(!selectedResultsRow||!["principal","staff_manager"].includes(actor?.role))return null;try{return buildClassResultMetrics(selectedResultsRow.student,students,data.marks||[])}catch{return null}},[selectedResultsRow,students,data.marks,actor?.role]);
  const individualMetrics=useMemo(()=>{
@@ -789,7 +804,7 @@ export default function DashboardPortal() {
          </>}
         </section>
        </>}
-       {printingAllMarksheets&&<div className="hmrs-print-all-container">{rankedResults.map((item,index)=><div className="hmrs-print-a4-page" key={item.student.id}><Marksheet printId={"all-mark-print-"+item.student.id} student={item.student} exam={exam} report={item.report} marks={item.scores} metrics={{rank:index+1,rankOf:rankedResults.length,meritRank:item.report?.passed?item.meritPosition:null,meritOf:rankedResults.filter(x=>x.report?.passed).length}}/></div>)}</div>}
+       {printingAllMarksheets&&<div className="hmrs-print-all-container">{rankedResults.map((item,index)=><div className="hmrs-print-a4-page" key={item.student.id}><Marksheet printId={"all-mark-print-"+item.student.id} student={item.student} exam={exam} report={item.report} marks={item.scores} metrics={{highest:resultSubjectHighest,rank:index+1,rankOf:rankedResults.length,meritRank:item.report?.passed?item.meritPosition:null,meritOf:rankedResults.filter(x=>x.report?.passed).length}}/></div>)}</div>}
         {tab==="marks"&&<>
         <div className="hmrs-marks-toolbar"><div className="hmrs-marks-mode" role="group" aria-label="Marks entry mode">
          <button className={"btn "+(markMode==="grid"?"primary":"")} type="button" onClick={()=>switchMarkMode("grid")}>Class Marks (Excel)</button>
