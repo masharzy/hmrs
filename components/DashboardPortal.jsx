@@ -11,7 +11,7 @@ import { firebaseAuth } from "../lib/firebase-client";
 import { evaluateTranscript, getSubjects,FOURTH_SUBJECT_OPTIONS,fourthSubjectSelection,selectedFourthSubject } from "../lib/academic";
 import dynamic from "next/dynamic";
 
-const Marksheet=dynamic(()=>import("./Marksheet"),{ssr:false});
+import Marksheet from "./Marksheet";
 const CertificateManager=dynamic(()=>import("./CertificateManager"),{ssr:false});
 const SecurityCenter=dynamic(()=>import("./SecurityCenter"),{ssr:false});
 import DashboardShell, { DashboardSkeleton } from "./DashboardShell";
@@ -784,7 +784,7 @@ export default function DashboardPortal() {
            {rankedResults.map(({student,report,meritPosition,failCode})=><tr key={student.id}><td>{meritPosition}</td><td>{enNumber(student.roll)}</td><td>{student.name}</td>{(report?.rows||[]).map(row=><React.Fragment key={row.subjectId}><td>{row.status==="complete"?enNumber(row.received):"—"}</td><td>{row.status==="complete"?row.letter:"—"}</td></React.Fragment>)}<td>{report?enNumber(report.total):"—"}</td><td>{report?enNumber(report.gpa.toFixed(2)):"—"}</td><td>{report?.letter||"—"}</td><td>{failCode}</td></tr>)}
           </tbody></table></div></>}
           {resultsView==="individual"&&<><div className="inline-actions mb-3"><button type="button" className="btn primary" disabled={!rankedResults.length||rankedResults.some(x=>!x.report)} onClick={()=>setPrintingAllMarksheets(true)}><Printer size={14}/> এই শ্রেণি/বিভাগের সবার মার্কশিট A4-এ প্রিন্ট</button></div><Field label="শিক্ষার্থী নির্বাচন"><Select value={selectedResultsStudent} onChange={setSelectedResultsStudent} choices={options(resultRows.map(({student})=>[student.id,student.name+" · রোল "+enNumber(student.roll)]),"শিক্ষার্থী নির্বাচন করুন")}/></Field>
-           {selectedResultsRow?.report&&<StudentResultCard isAdmin boardPromoted={!!selectedResultsRow.student.boardPromoted} exam={exam} result={selectedResultsRow.report} marks={selectedResultsRow.scores} metrics={selectedResultsMetrics} onPrint={()=>printMarksheet(exam.id)}/>}
+           {selectedResultsRow?.report&&<><StudentResultCard isAdmin boardPromoted={!!selectedResultsRow.student.boardPromoted} exam={exam} result={selectedResultsRow.report} marks={selectedResultsRow.scores} metrics={selectedResultsMetrics} onPrint={()=>printMarksheet(exam.id)}/><Marksheet printId={"mark-print-"+exam.id} student={selectedResultsRow.student} exam={exam} report={selectedResultsRow.report} marks={selectedResultsRow.scores} metrics={selectedResultsMetrics}/></>}
           </>}
          </>}
         </section>
