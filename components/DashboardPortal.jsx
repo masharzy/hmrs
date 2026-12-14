@@ -471,11 +471,11 @@ export default function DashboardPortal() {
  },[resultRows]);
 
  const selectedResultsRow=resultRows.find(x=>x.student.id===selectedResultsStudent);
- const selectedResultsMetrics=useMemo(()=>{if(!selectedResultsRow||!["principal","staff_manager"].includes(actor?.role))return null;try{return buildClassResultMetrics(selectedResultsRow.student,students,data.marks||[])}catch{return null}},[selectedResultsRow,students,data.marks,actor?.role]);
+ const selectedResultsMetrics=useMemo(()=>{if(!selectedResultsRow)return null;try{return buildClassResultMetrics(selectedResultsRow.student,students,data.marks||[])}catch{return null}},[selectedResultsRow,students,data.marks]);
  const individualMetrics=useMemo(()=>{
-  if(!chosen||!["principal","staff_manager"].includes(actor?.role))return null;
+  if(!chosen)return null;
   try{return buildClassResultMetrics(chosen,students,data.marks||[])}catch{return null}
- },[chosen,students,data.marks,actor?.role]);
+ },[chosen,students,data.marks]);
  const summary=data.overview||{students:0,applications:0,present:0,absent:0};
  async function changeDate(v){
   setDate(v);
