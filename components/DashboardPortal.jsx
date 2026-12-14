@@ -445,13 +445,15 @@ export default function DashboardPortal() {
  const resultRows=useMemo(()=>students.filter(s=>!!exam&&examAppliesToStudent(exam,s)&&!!resultsGrade&&Number(s.grade)===Number(resultsGrade)&&(Number(resultsGrade)<9||!!resultsGroup&&s.group===resultsGroup)).map(student=>{const scores=Object.fromEntries((data.marks||[]).filter(m=>m.studentId===student.id).map(m=>[m.subjectId,m.scores]));let report=null;try{report=evaluateTranscript(student,scores)}catch{}return {student,report,scores}}).sort((a,b)=>Number(a.student.roll)-Number(b.student.roll)),[students,exam,resultsGrade,resultsGroup,data.marks]);
  const resultStats=useMemo(()=>({total:resultRows.length,passed:resultRows.filter(x=>x.report?.passed).length,failed:resultRows.filter(x=>x.report&&!x.report.passed).length,complete:resultRows.filter(x=>x.report?.complete).length}),[resultRows]);
  const rankedResults=useMemo(()=>{
-  const sorted=[...resultRows].sort((a,b)=>(b.report?.gpa??-1)-(a.report?.gpa??-1)||(b.report?.total??-1)-(a.report?.total??-1)||Number(a.student.roll)-Number(b.student.roll));
-  let previous="",rank=0;
-  return sorted.map((item,index)=>{
-   const key=(item.report?.gpa??-1)+"|"+(item.report?.total??-1);
-   if(key!==previous){rank=index+1;previous=key;}
+  // Merit position is awarded only to students who passed every subject.
+  // Rank within the selected class/group by total marks; admission roll breaks ties.
+  const sorted=[...resultRows].sort((a,b)=>(b.report?.total??-1)-(a.report?.total??-1)||Number(a.student.roll)-Number(b.student.roll));
+  let meritPosition=0;
+  return sorted.map(item=>{
    const failed=(item.report?.rows||[]).filter(row=>row.status==="complete"&&!row.passed).length;
-   return {...item,meritPosition:item.report?.complete?rank:"—",failCode:failed>0?"F"+failed:"Pass",failedSubjects:failed};
+   const eligible=!!item.report?.complete&&!!item.report?.passed;
+   if(eligible)meritPosition++;
+   return {...item,meritPosition:eligible?meritPosition:"—",failCode:failed>0?"F"+failed:"Pass",failedSubjects:failed};
   });
  },[resultRows]);
 
