@@ -11,7 +11,7 @@ export default function Marksheet({student,marks,exam,printId="mark-print",repor
  const rows=reportSubjectRows(result,marks||{},metrics);
  return <section id={printId} className="hmrs-mark-report" aria-label={student.name+" marksheet"}>
   <div className="hmrs-mark-report-header">
-   <div className="hmrs-mark-school">Haji Matiur Rahman Sarkar High School</div>
+   <div className="hmrs-mark-school">HAZI MATIUR RAHMAN SARKER HIGH SCHOOL</div>
    <div className="hmrs-mark-address">Sonargaon, Narayanganj · EIIN: 112359</div>
    <h2>{exam.name} — Individual Marksheet</h2>
   </div>
