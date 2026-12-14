@@ -231,7 +231,7 @@
  body.hmrs-print-sheet .hmrs-sheet,body.hmrs-print-sheet .hmrs-sheet *{visibility:visible!important}
  body.hmrs-print-sheet .hmrs-sheet{display:block!important;position:absolute;left:0;top:0;width:100%;max-width:none;
   margin:0;padding:4mm;box-shadow:none;border:none;page:hmrs-sheet-print}
- body.hmrs-print-sheet .hmrs-sheet::before{content:"Haji Matiur Rahman Sarkar High School — Excel Marks Register";
+ body.hmrs-print-sheet .hmrs-sheet::before{content:"HAZI MATIUR RAHMAN SARKER HIGH SCHOOL — Excel Marks Register";
   display:block;text-align:center;font-weight:800;font-size:13px;margin:0 0 7px}
  body.hmrs-print-sheet .hmrs-sheet-filters,body.hmrs-print-sheet .hmrs-sheet-heading button,
  body.hmrs-print-sheet .hmrs-sheet-bottom,body.hmrs-print-sheet .hmrs-sheet-heading span,
