@@ -25,7 +25,7 @@ const AccountManager=dynamic(()=>import("./AccountManager"),{ssr:false});
 const AccountPinReset=dynamic(()=>import("./AccountPinReset"),{ssr:false});
 const GuardianRequestManager=dynamic(()=>import("./GuardianRequestManager"),{ssr:false});
 
-import { Pager, PrincipalRecordEditor, DeleteStudentModal } from "./PrincipalRecordEditor";
+import { Pager, PrincipalRecordEditor, DeleteStudentModal } from "./PrincipalRecordEditor";\nconst PublicStaffManager=dynamic(()=>import("./PublicStaffManager"),{ssr:false});
 const StaffAttendance=dynamic(()=>import("./StaffAttendance"),{ssr:false});
 const StaffLeave=dynamic(()=>import("./StaffLeave"),{ssr:false});
 import { toBanglaDigits, toAsciiDigits, gradeLabel } from "../lib/bangla-numbers";
@@ -887,7 +887,7 @@ export default function DashboardPortal() {
          <button type="button" className="btn primary justify-self-start" disabled={working} onClick={()=>mutate("settings.update",{photoUrl:photo,photoUrl2:photo2,subtitle,...schoolProfiles,staffGeofenceLatitude:staffGeofenceForm.latitude,staffGeofenceLongitude:staffGeofenceForm.longitude,staffGeofenceRadiusMeters:staffGeofenceForm.radiusMeters,donors:donors.map(({id,category,name,description,photoUrl})=>({id,category,name,description,photoUrl}))})}>দাতা সদস্যদের তথ্য সংরক্ষণ</button>
         </div></>}
         
-       {tab==="accounts"&&<>{["principal","assistant_principal","staff_manager"].includes(actor.role)&&<AccountManager actor={actor} request={request} working={working} mutate={mutate} error={error}/>}<AccountPinReset/></>}
+       {tab==="accounts"&&<>{["principal","assistant_principal","staff_manager"].includes(actor.role)&&<AccountManager actor={actor} request={request} working={working} mutate={mutate} error={error}/>}<AccountPinReset/>{actor.role==="principal"&&<PublicStaffManager request={request} mutate={mutate} working={working} error={error}/>}</>}
        {tab==="settings"&&<><h2 className="section-title">Home Page Settings</h2>{["principal","staff_manager"].includes(actor.role)&&<SchoolSwitches key={JSON.stringify([data.settings?.admissionOpen,data.settings?.bannerEnabled,data.settings?.bannerText,data.settings?.bannerLinkText])} settings={data.settings} working={working} mutate={mutate}/>}<div className="panel p-6 grid gap-4">
         <div className="alert">Upload a school photo to ImgBB and it will appear on the home page. Use only your school's own images.</div>
         <Field label="প্রথম ছবি আপলোড (JPG, PNG, WebP; সর্বোচ্চ ৩ MB)"><input ref={photoUploadInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setUploadFile(e.target.files?.[0]||null)}/></Field>
