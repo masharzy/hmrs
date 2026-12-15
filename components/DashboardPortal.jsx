@@ -154,7 +154,7 @@ export default function DashboardPortal() {
  const [editing,setEditing]=useState(null),[deleting,setDeleting]=useState(null);
  const [activeApplicationId,setActiveApplicationId]=useState("");
  const [page,setPage]=useState(1),[admissionsPage,setAdmissionsPage]=useState(1);
- const [studentGrade,setStudentGrade]=useState(""),[studentGroup,setStudentGroup]=useState(""),[promoting,setPromoting]=useState(null),[demoting,setDemoting]=useState(false);
+ const [studentGrade,setStudentGrade]=useState(""),[studentGroup,setStudentGroup]=useState(""),[promoting,setPromoting]=useState(null),[demoting,setDemoting]=useState(null);
  const [attendanceGrade,setAttendanceGrade]=useState(""),[attendanceGroup,setAttendanceGroup]=useState("");
  const [admissionGrade,setAdmissionGrade]=useState(""),[admissionGroup,setAdmissionGroup]=useState("");
  const [data,setData]=useState({students:[],admissions:[],attendance:[],exams:[],marks:[],ledger:[],notices:[],routines:[],users:[],staffAttendance:[],staffUsers:[],staffLeaveRequests:[],staffLeaveBalances:[],settings:{}});
@@ -679,7 +679,7 @@ export default function DashboardPortal() {
            }} busy={working} principal={["principal","staff_manager"].includes(actor.role)}/>
          </section>}
         <div className="dashboard-toolbar"><div><h2 className="section-title">Student Records</h2><p className="muted text-xs">{toAsciiDigits(filtered.length)} students</p></div>
-         {["principal","staff_manager"].includes(actor.role)&&<><button className="btn" onClick={()=>setPromoting({})}><ArrowUpCircle size={15}/> Promote Students</button><button className="btn" onClick={()=>setDemoting(true)}>Demote Students</button></>}
+         {["principal","staff_manager"].includes(actor.role)&&<><button className="btn" onClick={()=>setPromoting({})}><ArrowUpCircle size={15}/> Promote Students</button></>}
          <div className="hmrs-student-filters">
            <label className="field">Class<select value={studentGrade} onChange={e=>{setStudentGrade(e.target.value);setStudentGroup("");setPage(1)}}>
             <option value="">All Classes</option>{gradeChoices.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
@@ -697,7 +697,7 @@ export default function DashboardPortal() {
           <>{["principal","staff_manager"].includes(actor.role)&&<PrincipalGuardianActions student={s} request={request}/>}{actor.role==="class_teacher"&&<AttendanceContactActions student={s} status="contact"/>}
            <button className="btn sm" onClick={()=>setEditing({type:"student",item:s})}><Pencil size={14}/> Edit</button>
            {pendingByStudent.get(s.id)&&<button className="btn sm" onClick={()=>setActiveApplicationId(pendingByStudent.get(s.id).id)}>Application</button>}
-           {["principal","staff_manager"].includes(actor.role)&&<button className="btn sm" onClick={()=>setPromoting({student:s})}><ArrowUpCircle size={14}/> {Number(s.grade)>=10?(s.boardPromoted?"Board ✓":"Promote to Board"):"Promote"}</button>}
+           {["principal","staff_manager"].includes(actor.role)&&<button className="btn sm" onClick={()=>setPromoting({student:s})}><ArrowUpCircle size={14}/> {Number(s.grade)>=10?(s.boardPromoted?"Board ✓":"Promote to Board"):"Promote"}</button>}{["principal","staff_manager"].includes(actor.role)&&<button className="btn sm" onClick={()=>setDemoting(s)}><ArrowDownCircle size={14}/> Demote</button>}
            {["principal","staff_manager"].includes(actor.role)&&<button className="btn sm danger" onClick={()=>setDeleting(s)}><Trash2 size={14}/> Delete</button>}</></div></td>
         </tr>)}</tbody></table>{!filtered.length&&<p className="empty">No students found</p>}</div>
         <div className="dashboard-mobile-records">{pageItems.map(s=><div className="panel dashboard-mobile-record" key={s.id}>
@@ -708,7 +708,7 @@ export default function DashboardPortal() {
          <div className="inline-actions mt-3"><button className="btn sm" onClick={()=>{chooseStudent(s.id);window.history.pushState(null,"","/dashboard/marks")}}><FilePenLine size={14}/> Marks</button>
           <>{["principal","staff_manager"].includes(actor.role)&&<PrincipalGuardianActions student={s} request={request}/>}{actor.role==="class_teacher"&&<AttendanceContactActions student={s} status="contact"/>}
            <button className="btn sm" onClick={()=>setEditing({type:"student",item:s})}><Pencil size={14}/> Edit</button>
-           {["principal","staff_manager"].includes(actor.role)&&<button className="btn sm" onClick={()=>setPromoting({student:s})}><ArrowUpCircle size={14}/> {Number(s.grade)>=10?(s.boardPromoted?"Board ✓":"Promote to Board"):"Promote"}</button>}
+           {["principal","staff_manager"].includes(actor.role)&&<button className="btn sm" onClick={()=>setPromoting({student:s})}><ArrowUpCircle size={14}/> {Number(s.grade)>=10?(s.boardPromoted?"Board ✓":"Promote to Board"):"Promote"}</button>}{["principal","staff_manager"].includes(actor.role)&&<button className="btn sm" onClick={()=>setDemoting(s)}><ArrowDownCircle size={14}/> Demote</button>}
            {["principal","staff_manager"].includes(actor.role)&&<button className="btn sm danger" onClick={()=>setDeleting(s)}><Trash2 size={14}/> Delete</button>}</></div>
         </div>)}{!filtered.length&&<div className="panel empty">No students found</div>}</div>
         <Pager total={filtered.length} page={visiblePage} size={25} onChange={setPage}/>
@@ -937,7 +937,7 @@ export default function DashboardPortal() {
    </section>
   </DashboardShell>
   {promoting&&<StudentPromotion students={students} exams={exams} target={promoting} working={working} mutate={mutate} onClose={()=>setPromoting(null)}/>}
-  {demoting&&<StudentDemotion students={students} working={working} mutate={mutate} onClose={()=>setDemoting(false)}/>}
+  {demoting&&<StudentDemotion student={demoting} working={working} mutate={mutate} onClose={()=>setDemoting(null)}/>}
   {(creatingExam||editingExam)&&<ExamCreateModal key={editingExam?.id||"new"} actor={actor}
     exam={editingExam} working={working} onClose={()=>{setCreatingExam(false);setEditingExam(null)}}
     onCreate={async values=>{
