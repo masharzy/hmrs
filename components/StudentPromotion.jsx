@@ -23,14 +23,14 @@ export default function StudentPromotion({ students, exams = [], target, working
   const movable = pool.filter(s => Number(s.grade) < 10);
   const board = pool.filter(s => Number(s.grade) >= 10 && !s.boardPromoted);
   const undo = one && Number(one.grade) >= 10 && one.boardPromoted;
-  const rankable = exams.filter(e => !e.deleted && grade && examAppliesToGrade(e, grade));
+  const rankGrade = one ? Number(one.grade) : Number(grade);\n  const rankable = exams.filter(e => !e.deleted && rankGrade && rankGrade < 10 && examAppliesToGrade(e, rankGrade));
   const rankExam = rankable.find(e => e.id === rankExamId);
   const needsGroup = movable.some(s => Number(s.grade) === 8 && !s.group);
   const cohortSelected = !!grade && (Number(grade) < 9 || !!group);
 
   async function run() {
     const r = await mutate("student.promote", one
-      ? { studentIds: [one.id], groupFor9, revoke: !!undo }
+      ? { studentIds: [one.id], groupFor9, rankExamId: rankExamId || undefined, revoke: !!undo }
       : { all: true, grade, group: Number(grade) >= 9 ? group : undefined, groupFor9, rankExamId: rankExamId || undefined });
     if (r) setResult(r);
   }
@@ -62,11 +62,11 @@ export default function StudentPromotion({ students, exams = [], target, working
       {needsGroup && <label className="field">Group for students entering Class 9 (Class 8 has no group)
         <select value={groupFor9} onChange={e => setGroupFor9(e.target.value)}>
           <option value="">Select group…</option>{groups.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>}
-      {!one && cohortSelected && <label className="field">New roll numbers
+      {(one ? Number(one.grade) < 10 : cohortSelected) && <label className="field">New roll numbers
         <select value={rankExamId} onChange={e => setRankExamId(e.target.value)}>
           <option value="">Keep current roll numbers (next free roll if taken)</option>
           {rankable.map(e => <option key={e.id} value={e.id}>By merit rank in: {e.name} ({examScopeGrade(e) ? enGrade(examScopeGrade(e)) : "All classes"})</option>)}</select>
-        {rankExam && <small className="alert" style={{display:"block"}}>New rolls will follow merit rank in <b>{rankExam.name}</b> for the selected class cohort. Students without a complete result receive later rolls in old-roll order.</small>}
+        {rankExam && <small className="alert" style={{display:"block"}}>New roll will follow the student's merit position in <b>{rankExam.name}</b>. For bulk promotion, positions are assigned across the selected class cohort.</small>}
         <small className="muted">Merit is calculated separately for each class; Classes 9–10 are ranked separately by group. Only complete results are ranked. You can edit any roll afterwards.</small></label>}
       <div className="alert">Only the selected class and group are included. Roll conflicts are checked before saving. Student details, previous marks and attendance are preserved.</div>
       <div className="inline-actions"><button className="btn primary" disabled={working || (one ? !(movable.length || board.length || undo) : !cohortSelected || !(movable.length || board.length) || (needsGroup && !groupFor9))} onClick={run}>
