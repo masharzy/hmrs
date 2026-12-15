@@ -879,7 +879,7 @@ async function handlePost(req,ctx) {
       return json({ ok: true, promoted, ranked: byRank ? plans.filter(pl => completeRanked.has(pl.st.id)).length : 0, boardPromoted: revoke ? 0 : boardPlans.length, boardRevoked: revoke ? boardPlans.length : 0, skipped });
     }
     if (action === "student.demote") {
-      needRole(actor,["principal","staff_manager"]);
+      needRole(actor,["principal","assistant_principal","staff_manager"]);
       const id=cleanText(body.studentId,120);
       const grade=parseBanglaNumber(body.grade),roll=parseBanglaNumber(body.roll);
       const group=grade>=9?cleanText(body.group,20):"";
