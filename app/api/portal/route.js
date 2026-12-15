@@ -757,13 +757,18 @@ async function handlePost(req,ctx) {
       const all = body.all === true;
       const ids = Array.isArray(body.studentIds) ? [...new Set(body.studentIds.map(v => cleanText(v, 120)).filter(Boolean))].slice(0, 950) : [];
       if (!all && !ids.length) return fail("প্রমোশনের জন্য শিক্ষার্থী নির্বাচন করুন");
-      const fromGrade = all && body.grade ? parseBanglaNumber(body.grade) : null;
-      if (fromGrade !== null && !validGrade(fromGrade)) return fail("সঠিক শ্রেণি নির্বাচন করুন");
+      const fromGrade = all ? parseBanglaNumber(body.grade) : null;
+      if (all && !validGrade(fromGrade)) return fail("প্রথমে নির্দিষ্ট শ্রেণি নির্বাচন করুন");
+      const fromGroup = all && fromGrade >= 9 ? cleanText(body.group,20) : "";
+      if (all && fromGrade >= 9 && !["science","business","humanities"].includes(fromGroup))
+        return fail("নবম–দশম শ্রেণির জন্য বিভাগ নির্বাচন করুন");
       const groupFor9 = ["science","business","humanities"].includes(body.groupFor9) ? body.groupFor9 : "";
       const snap = await store.collection("students").limit(950).get();
       const everyone = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => !x.deleting);
       const wanted = new Set(ids);
-      const chosen = everyone.filter(x => (all ? (fromGrade === null || Number(x.grade) === fromGrade) : wanted.has(x.id)));
+      const chosen = everyone.filter(x => all
+        ? Number(x.grade) === fromGrade && (fromGrade < 9 || String(x.group||"") === fromGroup)
+        : wanted.has(x.id));
       const taken = new Map(everyone.map(x => [studentKey(x.grade, x.roll, x.group), x.id]));
       const revoke = body.revoke === true;
       // Optional: give new rolls by merit in the chosen exam (complete results ranked by total marks;
