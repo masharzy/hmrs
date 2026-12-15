@@ -774,7 +774,7 @@ async function handlePost(req,ctx) {
       // Optional: give new rolls by merit in the chosen exam (complete results ranked by total marks;
       // anyone without a complete result follows, in old-roll order).
       const rankExamId = cleanText(body.rankExamId, 150);
-      const rankOf = new Map();
+      const rankOf = new Map();\n      const completeRanked = new Set();
       if (rankExamId && !rankExamId.includes("/") && !revoke) {
         const examSnap = await store.collection("exams").doc(rankExamId).get();
         if (!examSnap.exists || examSnap.data()?.deleted) return fail("র‍্যাঙ্কিংয়ের পরীক্ষা পাওয়া যায়নি", 404);
@@ -787,7 +787,7 @@ async function handlePost(req,ctx) {
         const reports = [];
         for (const st of everyone) { try { reports.push({ student: st, report: evaluateTranscript(st, subjectMap.get(st.id) || {}) }); } catch {} }
         const rankings = buildCohortRankings(reports);
-        for (const [id, r] of Object.entries(rankings)) if (r.rank) rankOf.set(id, r.rank);
+        for (const [id, r] of Object.entries(rankings)) if (r.rank) { rankOf.set(id, r.rank); completeRanked.add(id); }
         // An incomplete result has no merit position; place it after complete results
         // in its own class/group, preserving its previous roll order.
         const incompleteByCohort = new Map();
@@ -876,7 +876,7 @@ async function handlePost(req,ctx) {
         await batch.commit();
       }
       await audit(actor, action, "count:" + promoted + (boardPlans.length ? ",board:" + boardPlans.length : ""));
-      return json({ ok: true, promoted, ranked: byRank ? plans.filter(pl => rankOf.has(pl.st.id)).length : 0, boardPromoted: revoke ? 0 : boardPlans.length, boardRevoked: revoke ? boardPlans.length : 0, skipped });
+      return json({ ok: true, promoted, ranked: byRank ? plans.filter(pl => completeRanked.has(pl.st.id)).length : 0, boardPromoted: revoke ? 0 : boardPlans.length, boardRevoked: revoke ? boardPlans.length : 0, skipped });
     }
     if (action === "student.demote") {
       needRole(actor,["principal","staff_manager"]);
