@@ -18,11 +18,11 @@ const within = (promise, ms = 4000) => Promise.race([promise,
 export async function GET() {
   try {
     // A failed notices query must not hide an otherwise available hero photo.
-    const [noticeResult, settingsResult, routinesResult, teachersResult] = await Promise.allSettled([
+    const [noticeResult, settingsResult, routinesResult, teachersResult, publicStaffResult] = await Promise.allSettled([
       within(db().collection("notices").orderBy("createdAt", "desc").limit(100).get()),
       within(db().collection("settings").doc("school").get()),
       within(db().collection("routines").orderBy("updatedAt", "desc").limit(30).get()),
-      within(db().collection("users").where("role", "in", ["principal", "assistant_principal", "staff_manager", "teacher", "class_teacher"]).limit(150).get())
+      within(db().collection("users").where("role", "in", ["principal", "assistant_principal", "staff_manager", "teacher", "class_teacher"]).limit(150).get()),\n      within(db().collection("publicStaff").orderBy("createdAt", "desc").limit(250).get())
     ]);
     const notices = noticeResult.status === "fulfilled"
       ? noticeResult.value.docs.map(d => ({ id: d.id, ...d.data() })).filter(n => n.published)
@@ -38,8 +38,8 @@ export async function GET() {
     const teachers = teachersResult.status === "fulfilled"
       ? publicTeachers(teachersResult.value.docs.map(d => d.data()))
       : [];
-    const body = { notices, settings, routines, teachers, ...(settingsResult.status === "rejected" ? { setupRequired: true } : {}) };
-    const failed = [noticeResult, settingsResult, routinesResult, teachersResult].some(r => r.status === "rejected");
+    const publicStaff = publicStaffResult.status === "fulfilled" ? publicStaffResult.value.docs.map(d => ({ name: String(d.data().name || "").trim().slice(0,120), designation: String(d.data().designation || "").trim().slice(0,120), isClassTeacher:false, homeroom:[], subjects:[], photoUrl:"", phone:"" })).filter(x => x.name && x.designation) : [];\n    const body = { notices, settings, routines, teachers: [...teachers, ...publicStaff], ...(settingsResult.status === "rejected" ? { setupRequired: true } : {}) };
+    const failed = [noticeResult, settingsResult, routinesResult, teachersResult, publicStaffResult].some(r => r.status === "rejected");
     return failed ? unavailable(body) : cached(body);
   } catch {
     return unavailable({ notices: [], settings: {}, routines: [], teachers: [], setupRequired: true });
