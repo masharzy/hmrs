@@ -854,39 +854,38 @@ async function handlePost(req,ctx) {
     }
     if (action === "student.demote") {
       needRole(actor,["principal","staff_manager"]);
-      const all = body.all === true;
-      const ids = Array.isArray(body.studentIds) ? [...new Set(body.studentIds.map(v => cleanText(v,120)).filter(Boolean))].slice(0,950) : [];
-      if (!all && !ids.length) return fail("অবনমনের জন্য শিক্ষার্থী নির্বাচন করুন");
-      const fromGrade = all && body.grade ? parseBanglaNumber(body.grade) : null;
-      if (fromGrade !== null && !validGrade(fromGrade)) return fail("সঠিক বর্তমান শ্রেণি নির্বাচন করুন");
-      const snap = await store.collection("students").limit(950).get();
-      const everyone = snap.docs.map(d => ({id:d.id,...d.data()})).filter(x=>!x.deleting);
-      const wanted = new Set(ids);
-      const chosen = everyone.filter(x => (all ? (fromGrade===null || Number(x.grade)===fromGrade) : wanted.has(x.id))
-        && Number.isInteger(Number(x.promotedFrom)) && Number(x.promotedFrom)>=6 && Number(x.promotedFrom)<Number(x.grade));
-      if (!chosen.length) return fail("আগের শ্রেণির সংরক্ষিত তথ্যসহ কোনো প্রমোশন পাওয়া শিক্ষার্থী পাওয়া যায়নি",404);
-      const taken = new Map(everyone.map(x=>[studentKey(x.grade,x.roll,x.group),x.id]));
-      const plans=[];
-      for(const st of chosen.sort((a,b)=>Number(a.grade)-Number(b.grade)||Number(a.roll)-Number(b.roll))){
-        const grade=Number(st.promotedFrom),group=grade>=9?(st.group||""):"";
-        let roll=Number(st.roll),currentKey=studentKey(st.grade,st.roll,st.group),nextKey=studentKey(grade,roll,group);
-        if(taken.has(nextKey)&&taken.get(nextKey)!==st.id){roll=1;while(taken.has(studentKey(grade,roll,group)))roll++;nextKey=studentKey(grade,roll,group);}
-        taken.delete(currentKey);taken.set(nextKey,st.id);
-        plans.push({st,grade,group,roll,oldKey:currentKey,newKey:nextKey});
+      const id=cleanText(body.studentId,120);
+      const grade=parseBanglaNumber(body.grade),roll=parseBanglaNumber(body.roll);
+      const group=grade>=9?cleanText(body.group,20):"";
+      if(!id||id.includes("/")||!validGrade(grade))return fail("শিক্ষার্থী ও গন্তব্য শ্রেণি নির্বাচন করুন");
+      if(!Number.isInteger(roll)||roll<1||roll>9999)return fail("রোল ১ থেকে ৯৯৯৯ হতে হবে");
+      if(grade>=9&&!["science","business","humanities"].includes(group))return fail("নবম–দশম শ্রেণির বিভাগ নির্বাচন করুন");
+      const studentRef=store.collection("students").doc(id);
+      const current=await studentRef.get();
+      if(!current.exists||current.data()?.deleting)return fail("শিক্ষার্থী পাওয়া যায়নি",404);
+      const student={id,...current.data()};
+      if(Number(student.grade)===grade&&String(student.group||"")===group&&Number(student.roll)===roll)
+        return fail("শিক্ষার্থী ইতিমধ্যে এই শ্রেণি, বিভাগ ও রোলে রয়েছে");
+      const oldKey=studentKey(student.grade,student.roll,student.group),newKey=studentKey(grade,roll,group);
+      const oldRollRef=store.collection("studentRolls").doc(oldKey),newRollRef=store.collection("studentRolls").doc(newKey);
+      const patch={grade,group,roll,section:FieldValue.delete(),updatedAt:iso(),updatedBy:actor.uid};
+      if(grade>=9){
+        try{Object.assign(patch,fourthSubjectSelection(group,selectedFourthSubject({...student,group}),student.elective));}
+        catch{return fail("নির্বাচিত বিভাগের জন্য ৪র্থ বিষয় নির্ধারণ করা যায়নি",409);}
       }
-      let demoted=0;
-      for(let i=0;i<plans.length;i+=80){
-        const chunk=plans.slice(i,i+80);
-        await store.runTransaction(async tx=>{
-          const newRefs=chunk.map(p=>store.collection("studentRolls").doc(p.newKey)),oldRefs=chunk.map(p=>store.collection("studentRolls").doc(p.oldKey));
-          const reads=await Promise.all(newRefs.map(ref=>tx.get(ref))),oldReads=await Promise.all(oldRefs.map(ref=>tx.get(ref)));
-          for(let k=0;k<chunk.length;k++){const p=chunk[k],occupant=reads[k].exists?reads[k].data()?.studentId:null;if(occupant&&occupant!==p.st.id)throw Object.assign(Error("রোল দ্বন্দ্ব পাওয়া গেছে; কোনো তথ্য পরিবর্তন করা হয়নি"),{status:409});}
-          for(let k=0;k<chunk.length;k++){const p=chunk[k];tx.update(store.collection("students").doc(p.st.id),{grade:p.grade,group:p.group,roll:p.roll,promotedFrom:FieldValue.delete(),promotedAt:FieldValue.delete(),updatedAt:iso(),updatedBy:actor.uid});if(oldReads[k].exists&&oldReads[k].data()?.studentId===p.st.id&&p.oldKey!==p.newKey)tx.delete(oldRefs[k]);tx.set(newRefs[k],{studentId:p.st.id,grade:p.grade,group:p.group,roll:p.roll},{merge:true});}
-        });
-        demoted+=chunk.length;
-      }
-      await audit(actor,action,"count:"+demoted);
-      return json({ok:true,demoted});
+      await store.runTransaction(async tx=>{
+        const [fresh,oldIndex,newIndex]=await Promise.all([tx.get(studentRef),tx.get(oldRollRef),tx.get(newRollRef)]);
+        if(!fresh.exists||fresh.data()?.deleting)throw Object.assign(Error("শিক্ষার্থী পাওয়া যায়নি"),{status:404});
+        const occupant=newIndex.exists?newIndex.data()?.studentId:null;
+        if(occupant&&occupant!==id)throw Object.assign(Error("এই শ্রেণি ও বিভাগে রোলটি অন্য শিক্ষার্থীর দখলে আছে। অন্য রোল দিন।"),{status:409});
+        const freshKey=studentKey(fresh.data().grade,fresh.data().roll,fresh.data().group);
+        if(freshKey!==oldKey)throw Object.assign(Error("শিক্ষার্থীর শ্রেণি/রোল ইতিমধ্যে পরিবর্তিত হয়েছে। তালিকা রিফ্রেশ করে আবার চেষ্টা করুন।"),{status:409});
+        tx.update(studentRef,patch);
+        if(oldIndex.exists&&oldIndex.data()?.studentId===id&&oldKey!==newKey)tx.delete(oldRollRef);
+        tx.set(newRollRef,{studentId:id,grade,group,roll},{merge:true});
+      });
+      await audit(actor,action,id+":"+grade+":"+group+":"+roll);
+      return json({ok:true,demoted:1,studentId:id,grade,group,roll,meritRecalculated:true});
     }
     if(action==="student.secondaryPin.set"||action==="student.secondaryPin.clear"){
       needRole(actor,["principal","staff_manager"]);
