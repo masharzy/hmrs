@@ -25,7 +25,7 @@ export default function StudentPromotion({ students, exams = [], target, working
   const undo = one && Number(one.grade) >= 10 && one.boardPromoted;
   const rankable = exams.filter(e => !e.deleted && grade && examAppliesToGrade(e, grade));
   const rankExam = rankable.find(e => e.id === rankExamId);
-  const needsGroup = !one && movable.some(s => Number(s.grade) === 8 && !s.group);
+  const needsGroup = movable.some(s => Number(s.grade) === 8 && !s.group);
   const cohortSelected = !!grade && (Number(grade) < 9 || !!group);
 
   async function run() {
