@@ -49,7 +49,7 @@ export default function HomeTeachers() {
             {t.designation || (t.isClassTeacher ? "শ্রেণি শিক্ষক" : "বিষয় শিক্ষক")}{t.isClassTeacher && t.homeroom?.length ? " · " + t.homeroom.map(g => GRADE_SHORT[g] || g).join(", ") : ""}
           </span>
           {t.subjects?.length > 0 && <p>{t.subjects.join(" • ")}</p>}
-          {phone && <div className="hmrs-teacher-contact" aria-label={t.name + " এর সঙ্গে যোগাযোগ"}>
+          {phone && <div className="inline-actions hmrs-teacher-contact" aria-label={t.name + " এর সঙ্গে যোগাযোগ"}>
             <a className="btn sm" href={"https://wa.me/" + phone + "?text=" + message}
               target="_blank" rel="noopener noreferrer" aria-label={t.name + " কে WhatsApp মেসেজ বা কল করুন"}>
               <MessageCircle size={15} /> WhatsApp
