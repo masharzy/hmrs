@@ -788,6 +788,20 @@ async function handlePost(req,ctx) {
         for (const st of everyone) { try { reports.push({ student: st, report: evaluateTranscript(st, subjectMap.get(st.id) || {}) }); } catch {} }
         const rankings = buildCohortRankings(reports);
         for (const [id, r] of Object.entries(rankings)) if (r.rank) rankOf.set(id, r.rank);
+        // An incomplete result has no merit position; place it after complete results
+        // in its own class/group, preserving its previous roll order.
+        const incompleteByCohort = new Map();
+        for (const st of everyone) {
+          if (rankOf.has(st.id)) continue;
+          const key = Number(st.grade) + "|" + (Number(st.grade) >= 9 ? String(st.group||"") : "");
+          if (!incompleteByCohort.has(key)) incompleteByCohort.set(key, []);
+          incompleteByCohort.get(key).push(st);
+        }
+        for (const [key, cohort] of incompleteByCohort) {
+          const rankedCount = Number(rankings[cohort[0]?.id]?.rankOf || 0);
+          cohort.sort((a,b)=>Number(a.roll)-Number(b.roll)||String(a.id).localeCompare(String(b.id)));
+          cohort.forEach((st,index)=>rankOf.set(st.id,rankedCount+index+1));
+        }
       }
       const byRank = rankExamId && !revoke;
       const counters = new Map();
@@ -810,11 +824,18 @@ async function handlePost(req,ctx) {
         const oldKey = studentKey(st.grade, st.roll, st.group);
         let roll = Number(st.roll);
         if (byRank) {
-          // Merit order: 1, 2, 3 … in the new class, skipping rolls already held by other students.
-          const bucket = nextGrade + "|" + patch.group;
-          roll = counters.get(bucket) || 1;
-          while (taken.has(studentKey(nextGrade, roll, patch.group))) roll++;
-          counters.set(bucket, roll + 1);
+          if (!all) {
+            // For an individually promoted student, use their actual position in
+            // the current class/group rather than restarting the sequence at 1.
+            roll = rankOf.get(st.id) || Number(st.roll);
+            while (taken.has(studentKey(nextGrade, roll, patch.group)) && taken.get(studentKey(nextGrade, roll, patch.group)) !== st.id) roll++;
+          } else {
+            // Bulk promotion assigns consecutive rolls in merit order within each target cohort.
+            const bucket = nextGrade + "|" + patch.group;
+            roll = counters.get(bucket) || 1;
+            while (taken.has(studentKey(nextGrade, roll, patch.group))) roll++;
+            counters.set(bucket, roll + 1);
+          }
         } else if (taken.get(studentKey(nextGrade, roll, patch.group)) && taken.get(studentKey(nextGrade, roll, patch.group)) !== st.id) {
           roll = 1;
           while (taken.has(studentKey(nextGrade, roll, patch.group))) roll++;
