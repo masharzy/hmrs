@@ -7,7 +7,7 @@ const blank={name:"",designation:""};
 export default function PublicStaffManager({request,mutate,working,error}){
  const [items,setItems]=useState([]),[loading,setLoading]=useState(true),[revision,setRevision]=useState(0);
  const [modal,setModal]=useState(null),[values,setValues]=useState(blank),[localError,setLocalError]=useState("");
- useEffect(()=>{let live=true;setLoading(true);request("public.staff").then(r=>{if(live)setItems(r.items||[])}).catch(e=>{if(live)setLocalError(e.message)}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[request,revision]);
+ useEffect(()=>{let live=true;setLoading(true);request("public.staff").then(r=>{if(live)setItems(r.items||[])}).catch(e=>{if(live)setLocalError(e.message)}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[revision]);
  function open(item){setModal(item?{kind:"edit",item}:{kind:"create"});setValues(item?{name:item.name||"",designation:item.designation||""}:blank);setLocalError("")}
  function close(){if(!working)setModal(null)}
  async function save(e){e.preventDefault();setLocalError("");if(!values.name.trim()||!values.designation.trim()){setLocalError("নাম ও ডিজিগনেশন দুটোই লিখুন");return}
