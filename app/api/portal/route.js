@@ -276,6 +276,11 @@ async function handleGet(req) {
       const size=20;
       return json({items:users.slice((page-1)*size,page*size),total:users.length,page,size});
     }
+    if (resource === "public.staff") {
+      needRole(actor,["principal"]);
+      const snap=await store.collection("publicStaff").orderBy("createdAt","desc").limit(250).get();
+      return json({items:snap.docs.map(d=>({id:d.id,...d.data()}))});
+    }
     if (resource === "users") {
       needRole(actor,["principal","assistant_principal","staff_manager"]);
       const snap=await store.collection("users").where("role","in",["teacher","class_teacher"]).limit(1000).get();
@@ -1079,6 +1084,35 @@ async function handlePost(req,ctx) {
       });
       createdUid=null;
       await audit(actor,action,id);return json({ok:true});
+    }
+    if (action === "publicStaff.create") {
+      needRole(actor,["principal"]);
+      const name=cleanText(body.name,120),designation=cleanText(body.designation,120);
+      if(!name||!designation)return fail("কর্মচারীর নাম ও ডিজিগনেশন লিখুন");
+      const ref=store.collection("publicStaff").doc();
+      await ref.set({name,designation,createdAt:iso(),createdBy:actor.uid,updatedAt:iso(),updatedBy:actor.uid});
+      await audit(actor,action,ref.id);
+      return json({ok:true,id:ref.id});
+    }
+    if (action === "publicStaff.update") {
+      needRole(actor,["principal"]);
+      const id=cleanText(body.id,128),name=cleanText(body.name,120),designation=cleanText(body.designation,120);
+      if(!id||id.includes("/")||!name||!designation)return fail("নাম ও ডিজিগনেশন সঠিকভাবে লিখুন");
+      const ref=store.collection("publicStaff").doc(id),snap=await ref.get();
+      if(!snap.exists)return fail("স্টাফের তথ্য পাওয়া যায়নি",404);
+      await ref.update({name,designation,updatedAt:iso(),updatedBy:actor.uid});
+      await audit(actor,action,id);
+      return json({ok:true});
+    }
+    if (action === "publicStaff.delete") {
+      needRole(actor,["principal"]);
+      const id=cleanText(body.id,128);
+      if(!id||id.includes("/")||body.confirmed!==true)return fail("ডিলিট নিশ্চিত করুন");
+      const ref=store.collection("publicStaff").doc(id),snap=await ref.get();
+      if(!snap.exists)return fail("স্টাফের তথ্য পাওয়া যায়নি",404);
+      await ref.delete();
+      await audit(actor,action,id);
+      return json({ok:true});
     }
     if (action === "account.create") {
       needRole(actor,["principal","assistant_principal","staff_manager"]);
