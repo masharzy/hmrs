@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
-import { ArrowUpCircle, Bell, BookOpen, CalendarCheck2, CalendarDays, ClipboardCheck, CreditCard, FilePenLine, FileText, GraduationCap, LayoutDashboard, LogOut, MessageCircle, Printer, RefreshCw, School, Settings, ShieldCheck, Users, Wallet, Check, X, Plus, Send, Search, UserPlus, LockKeyhole, Pencil, Trash2, Menu, ChevronLeft, ChevronRight, AlertTriangle, MapPin, Phone, Smartphone } from "lucide-react";
+import { ArrowUpCircle, ArrowDownCircle, Bell, BookOpen, CalendarCheck2, CalendarDays, ClipboardCheck, CreditCard, FilePenLine, FileText, GraduationCap, LayoutDashboard, LogOut, MessageCircle, Printer, RefreshCw, School, Settings, ShieldCheck, Users, Wallet, Check, X, Plus, Send, Search, UserPlus, LockKeyhole, Pencil, Trash2, Menu, ChevronLeft, ChevronRight, AlertTriangle, MapPin, Phone, Smartphone } from "lucide-react";
 import { firebaseAuth } from "../lib/firebase-client";
 import { evaluateTranscript, getSubjects,FOURTH_SUBJECT_OPTIONS,fourthSubjectSelection,selectedFourthSubject } from "../lib/academic";
 import dynamic from "next/dynamic";
@@ -697,7 +697,7 @@ export default function DashboardPortal() {
           <>{["principal","staff_manager"].includes(actor.role)&&<PrincipalGuardianActions student={s} request={request}/>}{actor.role==="class_teacher"&&<AttendanceContactActions student={s} status="contact"/>}
            <button className="btn sm" onClick={()=>setEditing({type:"student",item:s})}><Pencil size={14}/> Edit</button>
            {pendingByStudent.get(s.id)&&<button className="btn sm" onClick={()=>setActiveApplicationId(pendingByStudent.get(s.id).id)}>Application</button>}
-           {["principal","staff_manager"].includes(actor.role)&&<button className="btn sm" onClick={()=>setPromoting({student:s})}><ArrowUpCircle size={14}/> {Number(s.grade)>=10?(s.boardPromoted?"Board ✓":"Promote to Board"):"Promote"}</button>}{["principal","staff_manager"].includes(actor.role)&&<button className="btn sm" onClick={()=>setDemoting(s)}><ArrowDownCircle size={14}/> Demote</button>}
+           {["principal","staff_manager"].includes(actor.role)&&<button className="btn sm" onClick={()=>setPromoting({student:s})}><ArrowUpCircle size={14}/> {Number(s.grade)>=10?(s.boardPromoted?"Board ✓":"Promote to Board"):"Promote"}</button>}{["principal","staff_manager"].includes(actor.role)&&Number(s.grade)>6&&<button className="btn sm" onClick={()=>setDemoting(s)}><ArrowDownCircle size={14}/> Demote</button>}
            {["principal","staff_manager"].includes(actor.role)&&<button className="btn sm danger" onClick={()=>setDeleting(s)}><Trash2 size={14}/> Delete</button>}</></div></td>
         </tr>)}</tbody></table>{!filtered.length&&<p className="empty">No students found</p>}</div>
         <div className="dashboard-mobile-records">{pageItems.map(s=><div className="panel dashboard-mobile-record" key={s.id}>
