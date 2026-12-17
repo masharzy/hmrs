@@ -815,7 +815,7 @@ export default function DashboardPortal() {
          <button className={"btn "+(markMode==="individual"?"primary":"")} type="button" onClick={()=>switchMarkMode("individual")}>Individual Result</button>
         </div>
         {["principal","staff_manager"].includes(actor.role)&&<ResultPublishControls exams={exams} examId={examId}
-         students={students} selectedStudent={selectedStudent} mode={markMode} request={request} mutate={mutate} working={working}
+         students={students} marks={data.marks} selectedStudent={selectedStudent} mode={markMode} request={request} mutate={mutate} working={working}
            onDelete={undefined} onPublicationChange={()=>setPublicationTick(t=>t+1)} onStatusChange={setIndividualPublished}/> }</div>
         {markMode==="grid"?<ResultEntryGrid exams={exams} examId={examId} onExamChange={changeExam}
           students={students} actor={actor} request={request} mutate={mutate} working={working} publicationTick={publicationTick}/>:
