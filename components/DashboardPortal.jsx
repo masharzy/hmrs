@@ -37,6 +37,7 @@ import { allowedSubjects } from "../lib/staff-permissions.js";
 import StudentResultCard from "./StudentResultCard";
 import StudentPromotion from "./StudentPromotion";
 import StudentDemotion from "./StudentDemotion";
+import GradeNineGroupAssignment from "./GradeNineGroupAssignment";
 import ClassSevenMeritRolls from "./ClassSevenMeritRolls";
 import SchoolSwitches from "./SchoolSwitches";
 import {buildClassResultMetrics} from "../lib/result-metrics.js";
@@ -155,7 +156,7 @@ export default function DashboardPortal() {
  const [editing,setEditing]=useState(null),[deleting,setDeleting]=useState(null);
  const [activeApplicationId,setActiveApplicationId]=useState("");
  const [page,setPage]=useState(1),[admissionsPage,setAdmissionsPage]=useState(1);
- const [studentGrade,setStudentGrade]=useState(""),[studentGroup,setStudentGroup]=useState(""),[promoting,setPromoting]=useState(null),[demoting,setDemoting]=useState(null),[classSevenRanking,setClassSevenRanking]=useState(false);
+ const [studentGrade,setStudentGrade]=useState(""),[studentGroup,setStudentGroup]=useState(""),[promoting,setPromoting]=useState(null),[demoting,setDemoting]=useState(null),[classSevenRanking,setClassSevenRanking]=useState(false),[assigningGradeNine,setAssigningGradeNine]=useState(false);
  const [attendanceGrade,setAttendanceGrade]=useState(""),[attendanceGroup,setAttendanceGroup]=useState("");
  const [admissionGrade,setAdmissionGrade]=useState(""),[admissionGroup,setAdmissionGroup]=useState("");
  const [data,setData]=useState({students:[],admissions:[],attendance:[],exams:[],marks:[],ledger:[],notices:[],routines:[],users:[],staffAttendance:[],staffUsers:[],staffLeaveRequests:[],staffLeaveBalances:[],settings:{}});
@@ -680,7 +681,7 @@ export default function DashboardPortal() {
            }} busy={working} principal={["principal","staff_manager"].includes(actor.role)}/>
          </section>}
         <div className="dashboard-toolbar"><div><h2 className="section-title">Student Records</h2><p className="muted text-xs">{toAsciiDigits(filtered.length)} students</p></div>
-         {["principal","staff_manager"].includes(actor.role)&&<><button className="btn" onClick={()=>setPromoting({})}><ArrowUpCircle size={15}/> Promote Students</button><button className="btn" onClick={()=>setClassSevenRanking(true)}><GraduationCap size={15}/> ৭ম শ্রেণির মেধাক্রমে রোল</button></>}
+         {["principal","staff_manager"].includes(actor.role)&&<><button className="btn" onClick={()=>setPromoting({})}><ArrowUpCircle size={15}/> Promote Students</button><button className="btn" onClick={()=>setClassSevenRanking(true)}><GraduationCap size={15}/> ৭ম শ্রেণির মেধাক্রমে রোল</button><button className="btn" onClick={()=>setAssigningGradeNine(true)}>৯ম শ্রেণির বিভাগ নির্ধারণ</button></>}
          <div className="hmrs-student-filters">
            <label className="field">Class<select value={studentGrade} onChange={e=>{setStudentGrade(e.target.value);setStudentGroup("");setPage(1)}}>
             <option value="">All Classes</option>{gradeChoices.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
@@ -939,6 +940,7 @@ export default function DashboardPortal() {
   </DashboardShell>
   {promoting&&<StudentPromotion students={students} exams={exams} target={promoting} working={working} mutate={mutate} onClose={()=>setPromoting(null)}/>}
   {demoting&&<StudentDemotion student={demoting} working={working} mutate={mutate} onClose={()=>setDemoting(null)}/>}
+   {assigningGradeNine&&<GradeNineGroupAssignment students={students} working={working} mutate={mutate} onClose={()=>setAssigningGradeNine(false)}/>}
   {classSevenRanking&&<ClassSevenMeritRolls exams={exams} students={students} working={working} mutate={mutate} onClose={()=>setClassSevenRanking(false)}/>}
   {(creatingExam||editingExam)&&<ExamCreateModal key={editingExam?.id||"new"} actor={actor}
     exam={editingExam} working={working} onClose={()=>{setCreatingExam(false);setEditingExam(null)}}
