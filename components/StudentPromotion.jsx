@@ -24,7 +24,7 @@ export default function StudentPromotion({ students, exams = [], target, working
   const board = pool.filter(s => Number(s.grade) >= 10 && !s.boardPromoted);
   const undo = one && Number(one.grade) >= 10 && one.boardPromoted;
   const rankGrade = one ? Number(one.grade) : Number(grade);
-  const rankable = exams.filter(e => !e.deleted && rankGrade && rankGrade < 10 && examAppliesToGrade(e, rankGrade));
+  const rankable = exams.filter(e => !e.deleted && rankGrade && rankGrade < 10 && examAppliesToGrade(e, rankGrade) && /বার্ষিক|annual/i.test(String(e.name || "")));
   const rankExam = rankable.find(e => e.id === rankExamId);
   const needsGroup = movable.some(s => Number(s.grade) === 8 && !s.group);
   const cohortSelected = !!grade && (Number(grade) < 9 || !!group);
@@ -63,14 +63,14 @@ export default function StudentPromotion({ students, exams = [], target, working
       {needsGroup && <label className="field">Group for students entering Class 9 (Class 8 has no group)
         <select value={groupFor9} onChange={e => setGroupFor9(e.target.value)}>
           <option value="">Select group…</option>{groups.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>}
-      {(one ? Number(one.grade) < 10 : cohortSelected) && <label className="field">New roll numbers
+      {(one ? Number(one.grade) < 10 : cohortSelected && Number(grade) < 10) && <label className="field">বার্ষিক পরীক্ষার মেধাক্রম অনুযায়ী নতুন রোল
         <select value={rankExamId} onChange={e => setRankExamId(e.target.value)}>
-          <option value="">Keep current roll numbers (next free roll if taken)</option>
+          <option value="">বার্ষিক পরীক্ষা নির্বাচন করুন</option>
           {rankable.map(e => <option key={e.id} value={e.id}>By merit rank in: {e.name} ({examScopeGrade(e) ? enGrade(examScopeGrade(e)) : "All classes"})</option>)}</select>
         {rankExam && <small className="alert" style={{display:"block"}}>New roll will follow the student's merit position in <b>{rankExam.name}</b>. For bulk promotion, positions are assigned across the selected class cohort.</small>}
-        <small className="muted">Merit is calculated separately for each class; Classes 9–10 are ranked separately by group. Only complete results are ranked. You can edit any roll afterwards.</small></label>}
-      <div className="alert">Only the selected class and group are included. After promotion, the academic year will be set to 2027 for every promoted student. Roll conflicts are checked before saving. Student details, previous marks and attendance are preserved.</div>
-      <div className="inline-actions"><button className="btn primary" disabled={working || (one ? !(movable.length || board.length || undo) : !cohortSelected || !(movable.length || board.length) || (needsGroup && !groupFor9))} onClick={run}>
+        <small className="muted">নির্বাচিত শ্রেণির বার্ষিক পরীক্ষার মোট নম্বর অনুযায়ী মেধাক্রম হবে; নবম–দশম শ্রেণিতে বিভাগভিত্তিক আলাদা মেধাক্রম হবে। অসম্পূর্ণ ফলাফল শেষে পুরোনো রোলের ক্রমে থাকবে।</small></label>}
+      <div className="alert">শুধু নির্বাচিত শ্রেণি ও বিভাগ অন্তর্ভুক্ত হবে। পরবর্তী শ্রেণিতে প্রমোশনের সময় শিক্ষাবর্ষ ২০২৭ হবে এবং বার্ষিক পরীক্ষার মেধাক্রম অনুযায়ী রোল দেওয়া হবে। Roll conflicts are checked before saving. Student details, previous marks and attendance are preserved.</div>
+      <div className="inline-actions"><button className="btn primary" disabled={working || (one ? !(movable.length || board.length || undo) || (movable.length > 0 && !rankExamId) : !cohortSelected || !(movable.length || board.length) || (needsGroup && !groupFor9) || (movable.length > 0 && !rankExamId))} onClick={run}>
         <ArrowUpCircle size={15}/> {working ? "Promoting…" : one ? "Promote" : "Promote " + toAsciiDigits(movable.length + board.length) + " students"}</button>
         <button className="btn" onClick={onClose}>Cancel</button></div>
     </div>}
