@@ -41,7 +41,7 @@ import ClassSevenMeritRolls from "./ClassSevenMeritRolls";
 import SchoolSwitches from "./SchoolSwitches";
 import {buildClassResultMetrics} from "../lib/result-metrics.js";
 import AttendanceWhatsAppBatch from "./AttendanceWhatsAppBatch";
-import {examAppliesToStudent,examScopeGrade,examScopeLabel} from "../lib/exam-scope.js";
+import {examAppliesToStudent,examScopeGrade,examScopeLabel,examStudents} from "../lib/exam-scope.js";
 const ExamCreateModal=dynamic(()=>import("./ExamCreateModal"),{ssr:false});
 const ResultPublishControls=dynamic(()=>import("./ResultPublishControls"),{ssr:false});
 
@@ -432,8 +432,8 @@ export default function DashboardPortal() {
  const pendingAdmissionCount=filteredAdmissions.filter(a=>a.status==="pending").length;
  const admissionsCurrentPage=Math.min(admissionsPage,Math.max(1,Math.ceil(filteredAdmissions.length/20)));
  const exam=exams.find(e=>e.id===examId);
- const individualStudents=students.filter(s=>!!exam&&examAppliesToStudent(exam,s)&&
-   !!individualGrade&&Number(s.grade)===Number(individualGrade)&&
+ const examRoster=useMemo(()=>exam?examStudents(exam,students,data.marks):[],[exam,students,data.marks]);
+ const individualStudents=examRoster.filter(s=>!!individualGrade&&Number(s.grade)===Number(individualGrade)&&
    (Number(individualGrade)<9||!!individualGroup&&s.group===individualGroup))
    .sort((a,b)=>Number(a.roll)-Number(b.roll)||a.name.localeCompare(b.name,"bn"));
  const chosen=individualStudents.find(s=>s.id===selectedStudent);
@@ -444,7 +444,7 @@ export default function DashboardPortal() {
   if(!chosen)return null;
   try{return evaluateTranscript(chosen,resultMap)}catch{return null}
  },[chosen,resultMap]);
- const resultRows=useMemo(()=>students.filter(s=>!!exam&&examAppliesToStudent(exam,s)&&!!resultsGrade&&Number(s.grade)===Number(resultsGrade)&&(Number(resultsGrade)<9||!!resultsGroup&&s.group===resultsGroup)).map(student=>{const scores=Object.fromEntries((data.marks||[]).filter(m=>m.studentId===student.id).map(m=>[m.subjectId,m.scores]));let report=null;try{report=evaluateTranscript(student,scores)}catch{}return {student,report,scores}}).sort((a,b)=>Number(a.student.roll)-Number(b.student.roll)),[students,exam,resultsGrade,resultsGroup,data.marks]);
+ const resultRows=useMemo(()=>examRoster.filter(s=>!!resultsGrade&&Number(s.grade)===Number(resultsGrade)&&(Number(resultsGrade)<9||!!resultsGroup&&s.group===resultsGroup)).map(student=>{const scores=Object.fromEntries((data.marks||[]).filter(m=>m.studentId===student.id).map(m=>[m.subjectId,m.scores]));let report=null;try{report=evaluateTranscript(student,scores)}catch{}return {student,report,scores}}).sort((a,b)=>Number(a.student.roll)-Number(b.student.roll)),[examRoster,resultsGrade,resultsGroup,data.marks]);
  const resultStats=useMemo(()=>({total:resultRows.length,passed:resultRows.filter(x=>x.report?.passed).length,failed:resultRows.filter(x=>x.report&&!x.report.passed).length,complete:resultRows.filter(x=>x.report?.complete).length}),[resultRows]);
  const rankedResults=useMemo(()=>{
   // Merit position is awarded only to students who passed every subject.
