@@ -237,7 +237,7 @@ async function handleGet(req) {
        store.collection("marks").where("examId","==",examId).limit(5000).get()
       ]);
       if(!ex.exists||ex.data()?.deleted)return fail("Exam not found",404);
-      const summary=buildResultSummary({students:examStudents(ex.data(),asDocs(studentsSnap)),marks:asDocs(marksSnap),
+      const summary=buildResultSummary({students:examStudents(ex.data(),asDocs(studentsSnap),asDocs(marksSnap)),marks:asDocs(marksSnap),
        grade:gradeParam==="all"?"all":parseBanglaNumber(gradeParam),group,subjectId});
       return json({summary});
     }
@@ -256,7 +256,7 @@ async function handleGet(req) {
       ]);
       if(!ex.exists||ex.data()?.deleted)return fail("Exam not found",404);
       const roster=studentId?(studentsSnap.exists?[{id:studentsSnap.id,...studentsSnap.data()}]:[]):asDocs(studentsSnap);
-      return json({examId,audit:auditExamScores(examStudents(ex.data(),roster),asDocs(marksSnap))});
+      return json({examId,audit:auditExamScores(examStudents(ex.data(),roster,asDocs(marksSnap)),asDocs(marksSnap))});
     }
     if(resource==="guardian.requests"){
       needRole(actor,["principal","assistant_principal","staff_manager"]);
@@ -1625,7 +1625,7 @@ async function handlePost(req,ctx) {
         store.collection("students").limit(950).get(),
         store.collection("marks").where("examId","==",ref.id).limit(5000).get()
        ]);
-       const audit=auditExamScores(examStudents(examSnap.data(),asDocs(rosterSnap)),asDocs(marksSnap));
+       const audit=auditExamScores(examStudents(examSnap.data(),asDocs(rosterSnap),asDocs(marksSnap)),asDocs(marksSnap));
        if(audit.incompleteCount)return json({error:"কিছু শিক্ষার্থীর নম্বর অসম্পূর্ণ; আগে Preview দেখুন",audit},409);
       }
       // Advance the version so "publish all" also supersedes earlier per-student hides.
