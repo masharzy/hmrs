@@ -774,6 +774,19 @@ async function handlePost(req,ctx) {
       // Optional: give new rolls by merit in the chosen exam (complete results ranked by total marks;
       // anyone without a complete result follows, in old-roll order).
       const rankExamId = cleanText(body.rankExamId, 150);
+      const needsMeritRoll = !revoke && chosen.some(st => Number(st.grade) < 10);
+      if (needsMeritRoll && !rankExamId)
+        return fail("পরবর্তী শ্রেণির রোল দিতে সংশ্লিষ্ট শ্রেণির বার্ষিক পরীক্ষা নির্বাচন করুন");
+      if (needsMeritRoll) {
+        if (rankExamId.includes("/")) return fail("সঠিক বার্ষিক পরীক্ষা নির্বাচন করুন");
+        const selectedExam = await store.collection("exams").doc(rankExamId).get();
+        if (!selectedExam.exists || selectedExam.data()?.deleted)
+          return fail("নির্বাচিত বার্ষিক পরীক্ষা পাওয়া যায়নি", 404);
+        const exam = { ...selectedExam.data(), id: rankExamId };
+        const sourceGrade = Number(chosen.find(st => Number(st.grade) < 10)?.grade);
+        if (!examAppliesToGrade(exam, sourceGrade) || !/বার্ষিক|annual/i.test(String(exam.name || "")))
+          return fail("শিক্ষার্থীদের বর্তমান শ্রেণির সঠিক বার্ষিক পরীক্ষা নির্বাচন করুন");
+      }
       const rankOf = new Map();
       const completeRanked = new Set();
       if (rankExamId && !rankExamId.includes("/") && !revoke) {
