@@ -25,7 +25,7 @@ export default function ClassSevenMeritRolls({ exams = [], students = [], workin
       </div>
       {result ? <div className="grid gap-3">
         <div className="alert">{toAsciiDigits(result.updated || 0)} জন শিক্ষার্থীর রোল মেধাক্রম অনুযায়ী সাজানো হয়েছে। অসম্পূর্ণ ফলাফল: {toAsciiDigits(result.incomplete || 0)} জন।</div>
-        <p className="muted text-sm">শুধু রোল ও রোল-ইনডেক্স হালনাগাদ হয়েছে। শিক্ষার্থীর অন্যান্য তথ্য, নম্বর ও হাজিরা অপরিবর্তিত আছে।</p>
+        <p className="muted text-sm">রোল মেধাক্রম অনুযায়ী হালনাগাদ হয়েছে এবং শিক্ষাবর্ষ ২০২৭ নির্ধারণ করা হয়েছে। শিক্ষার্থীর অন্যান্য তথ্য, নম্বর ও হাজিরা অপরিবর্তিত আছে।</p>
         <button className="btn primary justify-self-start" onClick={onClose}>সম্পন্ন</button>
       </div> : <div className="grid gap-3">
         <p>বর্তমানে ৭ম শ্রেণিতে {toAsciiDigits(count)} জন শিক্ষার্থী পাওয়া গেছে। ৬ষ্ঠ শ্রেণির ২০২৬ সালের বার্ষিক পরীক্ষার ফলাফল নির্বাচন করুন।</p>
