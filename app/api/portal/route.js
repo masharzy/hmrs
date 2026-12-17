@@ -934,7 +934,7 @@ async function handlePost(req,ctx) {
         const batch=store.batch();
         for(const [offset,st] of ordered.slice(i,i+200).entries()){
           const roll=i+offset+1;
-          batch.update(store.collection("students").doc(st.id),{roll,updatedAt:iso(),updatedBy:actor.uid});
+          batch.update(store.collection("students").doc(st.id),{roll,session:"2027",updatedAt:iso(),updatedBy:actor.uid});
           batch.set(store.collection("studentRolls").doc(studentKey(7,roll,st.group)),{studentId:st.id,grade:7,group:st.group||"",roll},{merge:true});
         }
         await batch.commit();
