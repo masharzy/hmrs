@@ -22,6 +22,25 @@ test("legacy exams support all classes; new exams may scope grade 6-10",()=>{
  assert.equal(examAppliesToStudent({scopeGrade:6},student),false);
  assert.equal(examAppliesToStudent({scopeGrade:null},student),true);
 });
+test("promoted students remain in the class roster for their historical exam",()=>{
+ const promoted=[{id:"p6",name:"শিক্ষার্থী ৬",grade:7,promotedFrom:6,roll:3},
+  {id:"p7",name:"শিক্ষার্থী ৭",grade:8,promotedFrom:7,roll:4},
+  {id:"p8",name:"শিক্ষার্থী ৮",grade:9,promotedFrom:8,roll:5,group:"business"}];
+ const grade6=examStudents({scopeGrade:6},promoted);
+ assert.deepEqual(grade6.map(s=>[s.id,s.grade]),[["p6",6]]);
+ const grade7=examStudents({scopeGrade:7},promoted);
+ assert.deepEqual(grade7.map(s=>[s.id,s.grade]),[["p7",7]]);
+ const grade8=examStudents({scopeGrade:8},promoted);
+ assert.deepEqual(grade8.map(s=>[s.id,s.grade]),[["p8",8]]);
+ assert.equal(examAppliesToStudent({scopeGrade:8},promoted[2]),true);
+});
+test("historical marks grade can recover a promoted exam roster entry",()=>{
+ const promoted={id:"p",name:"শিক্ষার্থী",grade:9,promotedFrom:7,roll:2};
+ const roster=examStudents({scopeGrade:6},[promoted],[{studentId:"p",grade:6}]);
+ assert.equal(roster.length,1);
+ assert.equal(roster[0].grade,6);
+ assert.equal(roster[0].examGrade,6);
+});
 test("publish all supersedes earlier one-person hide or publication",()=>{
  assert.equal(resultIsPublished({published:true},{published:false}),false);
  assert.equal(resultIsPublished({published:false},{published:true}),true);
