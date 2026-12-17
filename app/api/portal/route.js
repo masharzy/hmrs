@@ -766,9 +766,14 @@ async function handlePost(req,ctx) {
       const snap = await store.collection("students").limit(950).get();
       const everyone = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => !x.deleting);
       const wanted = new Set(ids);
+      // The 2027 Class-10 cohort must come only from the 2026 Class-9 batch.
+      // Existing Class-10 students (2026 session) are never selected or modified.
       const chosen = everyone.filter(x => all
         ? Number(x.grade) === fromGrade && (fromGrade < 9 || String(x.group||"") === fromGroup)
-        : wanted.has(x.id));
+        : wanted.has(x.id)).filter(x => Number(x.grade) !== 9 || String(x.session || "2026") === "2026");
+      if ((all && fromGrade === 9 || !all && chosen.some(x => Number(x.grade) === 9)) &&
+          chosen.some(x => Number(x.grade) === 9 && String(x.session || "2026") !== "2026"))
+        return fail("শুধু ২০২৬ শিক্ষাবর্ষের নবম শ্রেণির শিক্ষার্থীদের ২০২৭ সালের দশম শ্রেণিতে প্রমোট করা যাবে");
       const taken = new Map(everyone.map(x => [studentKey(x.grade, x.roll, x.group), x.id]));
       const revoke = body.revoke === true;
       // Optional: give new rolls by merit in the chosen exam (complete results ranked by total marks;
