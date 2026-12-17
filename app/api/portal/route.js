@@ -892,18 +892,20 @@ async function handlePost(req,ctx) {
       await audit(actor, action, "count:" + promoted + (boardPlans.length ? ",board:" + boardPlans.length : ""));
       return json({ ok: true, promoted, ranked: byRank ? plans.filter(pl => completeRanked.has(pl.st.id)).length : 0, boardPromoted: revoke ? 0 : boardPlans.length, boardRevoked: revoke ? boardPlans.length : 0, skipped });
     }
-    if (action === "student.classSevenMeritRolls") {
+    if (action === "student.classMeritRolls") {
       needRole(actor,["principal","staff_manager"]);
+      const targetGrade=parseBanglaNumber(body.targetGrade);
+      const sourceGrade=targetGrade-1;
+      if(![7,8].includes(targetGrade))return fail("৭ম অথবা ৮ম শ্রেণি নির্বাচন করুন");
       const examId=cleanText(body.examId,150);
-      if(!examId||examId.includes("/"))return fail("৬ষ্ঠ শ্রেণির বার্ষিক পরীক্ষা নির্বাচন করুন");
+      if(!examId||examId.includes("/"))return fail("পূর্ববর্তী শ্রেণির বার্ষিক পরীক্ষা নির্বাচন করুন");
       const examSnap=await store.collection("exams").doc(examId).get();
-      if(!examSnap.exists||examSnap.data()?.deleted||!examAppliesToGrade({...examSnap.data(),id:examId},6))
-        return fail("নির্বাচিত পরীক্ষা ৬ষ্ঠ শ্রেণির জন্য প্রযোজ্য নয়",404);
-      if(!/বার্ষিক|annual/i.test(String(examSnap.data()?.name||"")))
-        return fail("শুধু ২০২৬ সালের বার্ষিক পরীক্ষার ফলাফল দিয়ে রোল সাজানো যাবে");
-      const studentSnap=await store.collection("students").where("grade","==",7).get();
+      const exam=examSnap.exists?{...examSnap.data(),id:examId}:null;
+      if(!exam||exam.deleted||!examAppliesToGrade(exam,sourceGrade)||!/বার্ষিক|annual/i.test(String(exam.name||"")))
+        return fail(sourceGrade+"ম শ্রেণির সঠিক বার্ষিক পরীক্ষা নির্বাচন করুন",404);
+      const studentSnap=await store.collection("students").where("grade","==",targetGrade).get();
       const cohort=studentSnap.docs.map(d=>({id:d.id,...d.data()})).filter(st=>!st.deleting);
-      if(!cohort.length)return fail("৭ম শ্রেণির কোনো শিক্ষার্থী পাওয়া যায়নি",404);
+      if(!cohort.length)return fail("নির্বাচিত শ্রেণিতে কোনো শিক্ষার্থী পাওয়া যায়নি",404);
       const marksSnap=await store.collection("marks").where("examId","==",examId).limit(5000).get();
       const subjectMap=new Map();
       for(const doc of marksSnap.docs){
@@ -913,21 +915,20 @@ async function handlePost(req,ctx) {
       }
       const reports=[];
       for(const st of cohort){
-        try{reports.push({student:{...st,grade:6},report:evaluateTranscript({...st,grade:6},subjectMap.get(st.id)||{})});}
+        try{reports.push({student:{...st,grade:sourceGrade},report:evaluateTranscript({...st,grade:sourceGrade},subjectMap.get(st.id)||{})});}
         catch{}
       }
       const rankings=buildCohortRankings(reports);
       const ranked=cohort.filter(st=>Number(rankings[st.id]?.rank)>0)
         .sort((a,b)=>Number(rankings[a.id].rank)-Number(rankings[b.id].rank)||Number(a.roll)-Number(b.roll)||String(a.id).localeCompare(String(b.id)));
-      if(!ranked.length)return fail("নির্বাচিত পরীক্ষায় কোনো সম্পূর্ণ ফলাফল পাওয়া যায়নি। কোনো রোল পরিবর্তন করা হয়নি।",409);
+      if(!ranked.length)return fail("নির্বাচিত বার্ষিক পরীক্ষায় কোনো সম্পূর্ণ ফলাফল পাওয়া যায়নি। কোনো রোল পরিবর্তন করা হয়নি।",409);
       const rankedIds=new Set(ranked.map(st=>st.id));
       const incomplete=cohort.filter(st=>!rankedIds.has(st.id))
         .sort((a,b)=>Number(a.roll)-Number(b.roll)||String(a.id).localeCompare(String(b.id)));
       const ordered=[...ranked,...incomplete];
-      // Remove the old class-7 roll indexes first, then write the new consecutive merit rolls.
       for(let i=0;i<cohort.length;i+=400){
         const batch=store.batch();
-        for(const st of cohort.slice(i,i+400))batch.delete(store.collection("studentRolls").doc(studentKey(7,st.roll,st.group)));
+        for(const st of cohort.slice(i,i+400))batch.delete(store.collection("studentRolls").doc(studentKey(targetGrade,st.roll,st.group)));
         await batch.commit();
       }
       for(let i=0;i<ordered.length;i+=200){
@@ -935,12 +936,12 @@ async function handlePost(req,ctx) {
         for(const [offset,st] of ordered.slice(i,i+200).entries()){
           const roll=i+offset+1;
           batch.update(store.collection("students").doc(st.id),{roll,session:"2027",updatedAt:iso(),updatedBy:actor.uid});
-          batch.set(store.collection("studentRolls").doc(studentKey(7,roll,st.group)),{studentId:st.id,grade:7,group:st.group||"",roll},{merge:true});
+          batch.set(store.collection("studentRolls").doc(studentKey(targetGrade,roll,st.group)),{studentId:st.id,grade:targetGrade,group:st.group||"",roll},{merge:true});
         }
         await batch.commit();
       }
-      await audit(actor,action,"exam:"+examId+",updated:"+ordered.length+",incomplete:"+incomplete.length);
-      return json({ok:true,updated:ordered.length,ranked:ranked.length,incomplete:incomplete.length,examId});
+      await audit(actor,action,"grade:"+targetGrade+",exam:"+examId+",updated:"+ordered.length+",incomplete:"+incomplete.length);
+      return json({ok:true,updated:ordered.length,ranked:ranked.length,incomplete:incomplete.length,examId,targetGrade,session:"2027"});
     }
     if (action === "student.demote") {
       needRole(actor,["principal","assistant_principal","staff_manager"]);
