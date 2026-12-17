@@ -817,7 +817,7 @@ async function handlePost(req,ctx) {
         const nextGrade = grade + 1;
         const group = nextGrade >= 9 ? (st.group || groupFor9) : "";
         if (nextGrade >= 9 && !group) { skipped.push({ id: st.id, name: st.name, reason: "বিভাগ নেই" }); continue; }
-        const patch = { grade: nextGrade, group: nextGrade >= 9 ? group : "" };
+        const patch = { grade: nextGrade, group: nextGrade >= 9 ? group : "", session: "2027" };
         if (nextGrade >= 9) {
           try { Object.assign(patch, fourthSubjectSelection(group, selectedFourthSubject({ ...st, group }), st.elective)); }
           catch { skipped.push({ id: st.id, name: st.name, reason: "৪র্থ বিষয় নির্ধারণ করা যায়নি" }); continue; }
@@ -873,7 +873,7 @@ async function handlePost(req,ctx) {
         for (const st of boardPlans.slice(i, i + 400))
           batch.update(store.collection("students").doc(st.id), revoke
             ? { boardPromoted: false, boardPromotedAt: FieldValue.delete(), updatedBy: actor.uid }
-            : { boardPromoted: true, boardPromotedAt: iso(), updatedBy: actor.uid });
+            : { boardPromoted: true, boardPromotedAt: iso(), session: "2027", updatedBy: actor.uid });
         await batch.commit();
       }
       await audit(actor, action, "count:" + promoted + (boardPlans.length ? ",board:" + boardPlans.length : ""));
