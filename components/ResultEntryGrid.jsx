@@ -5,7 +5,7 @@ import ResultSummary from "./ResultSummary.jsx";
 import { getStudentSubjects,evaluateTranscript,failedPartKeys } from "../lib/academic";
 import {buildCohortRankings} from "../lib/result-metrics.js";
 import {formatResultGpa} from "../lib/result-display.js";
-import {examScopeGrade,examAppliesToStudent,examScopeLabel} from "../lib/exam-scope.js";
+import {examScopeGrade,examScopeLabel,examStudents} from "../lib/exam-scope.js";
 import { allowedSubjects } from "../lib/staff-permissions.js";
 import { toAsciiDigits } from "../lib/bangla-numbers";
 import { cacheGet, cachePeek, cacheSet, isFresh, versionParam, sinceParam, kvGet, kvSet, kvDelete } from "../lib/client-cache.js";
@@ -46,8 +46,9 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
  examIdRef.current=examId+"|"+grade;
  const exam=exams.find(e=>e.id===examId);
  const scopedGrade=examScopeGrade(exam);
+ const examRoster=useMemo(()=>exam?examStudents(exam,students,sheet):[],[exam,students,sheet]);
  useEffect(()=>{if(scopedGrade&&Number(grade)!==scopedGrade){setGrade(String(scopedGrade));setGroup("");}},[scopedGrade,grade]);
- const rows=useMemo(()=>students.filter(s=>examAppliesToStudent(exam,s)&&Number(s.grade)===Number(grade)&&(!group||s.group===group)).sort(sortStudents),[students,grade,group,exam]);
+ const rows=useMemo(()=>examRoster.filter(s=>Number(s.grade)===Number(grade)&&(!group||s.group===group)).sort(sortStudents),[examRoster,grade,group]);
  const subjectsByStudent=useMemo(()=>new Map(rows.map(s=>[s.id,allowedSubjects(actor,s)])),[rows,actor]);
  const groups=useMemo(()=>displayGroups(subjectsByStudent),[subjectsByStudent]);
  const displayed=subjectId?groups.filter(s=>s.id===subjectId):groups;
@@ -56,11 +57,11 @@ export default function ResultEntryGrid({exams,examId,onExamChange,students,acto
  const subjectChoices=useMemo(()=>{
   if(grade!=="all")return groups;
   const seen=new Map();
-  for(const st of students.filter(x=>examAppliesToStudent(exam,x)&&(!group||(Number(x.grade)>=9&&x.group===group)))){
+  for(const st of examRoster.filter(x=>!group||(Number(x.grade)>=9&&x.group===group))){
    try{for(const sub of getStudentSubjects(st))if(!seen.has(sub.id))seen.set(sub.id,{id:sub.id,subjectId:sub.id,name:sub.name})}catch{}
   }
   return [...seen.values()];
- },[grade,group,groups,students,exam]);
+ },[grade,group,groups,examRoster]);
  const summarySubjectId=subjectChoices.find(x=>x.id===subjectId)?.subjectId||"";
  const byKey=useMemo(()=>new Map(sheet.map(m=>[keyFor(m.studentId,m.subjectId),m.scores||{}])),[sheet]);
  const studentGpas=useMemo(()=>new Map(rows.map(student=>{

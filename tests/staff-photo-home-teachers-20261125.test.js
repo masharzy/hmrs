@@ -24,7 +24,7 @@ test("publicTeachers exposes only safe display fields", () => {
   assert.equal(out[1].photoUrl, "https://i.ibb.co/a.jpg");
   assert.equal(out.find(v => v.name === "সহকারী").designation, "সহকারী প্রধান শিক্ষক");
   assert.equal(out.find(v => v.name === "স্টাফ").designation, "স্টাফ ম্যানেজার");
-  for (const t of out) assert.deepEqual(Object.keys(t).sort(), ["designation", "homeroom", "isClassTeacher", "name", "photoUrl", "subjects"]);
+  for (const t of out) assert.deepEqual(Object.keys(t).sort(), ["designation", "homeroom", "isClassTeacher", "name", "phone", "photoUrl", "subjects"]);
 });
 test("imageType recognises real images only", () => {
   assert.deepEqual(imageType(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0])), ["jpg", "image/jpeg"]);

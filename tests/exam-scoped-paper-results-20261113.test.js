@@ -22,6 +22,28 @@ test("legacy exams support all classes; new exams may scope grade 6-10",()=>{
  assert.equal(examAppliesToStudent({scopeGrade:6},student),false);
  assert.equal(examAppliesToStudent({scopeGrade:null},student),true);
 });
+test("promoted students remain in the class roster for their historical exam",()=>{
+ const promoted=[{id:"p6",name:"শিক্ষার্থী ৬",grade:7,promotedFrom:6,promotedAt:"2026-12-15T06:00:00.000Z",roll:3},
+  {id:"p7",name:"শিক্ষার্থী ৭",grade:8,promotedFrom:7,promotedAt:"2026-12-15T06:00:00.000Z",roll:4},
+  {id:"p8",name:"শিক্ষার্থী ৮",grade:9,promotedFrom:8,promotedAt:"2026-12-15T06:00:00.000Z",roll:5,group:"business"}];
+ const beforePromotion={createdAt:"2026-12-14T10:00:00.000Z"};
+ const grade6=examStudents({...beforePromotion,scopeGrade:6},promoted);
+ assert.deepEqual(grade6.map(s=>[s.id,s.grade]),[["p6",6]]);
+ const grade7=examStudents({...beforePromotion,scopeGrade:7},promoted);
+ assert.deepEqual(grade7.map(s=>[s.id,s.grade]),[["p7",7]]);
+ const grade8=examStudents({...beforePromotion,scopeGrade:8},promoted);
+ assert.deepEqual(grade8.map(s=>[s.id,s.grade]),[["p8",8]]);
+ assert.equal(examAppliesToStudent({...beforePromotion,scopeGrade:8},promoted[2]),true);
+ const afterPromotion=examStudents({scopeGrade:7,createdAt:"2026-12-16T10:00:00.000Z"},promoted);
+ assert.deepEqual(afterPromotion.map(s=>[s.id,s.grade]),[["p6",7]]);
+});
+test("historical marks grade can recover a promoted exam roster entry",()=>{
+ const promoted={id:"p",name:"শিক্ষার্থী",grade:9,promotedFrom:7,roll:2};
+ const roster=examStudents({scopeGrade:6,createdAt:"2026-12-14T10:00:00.000Z"},[{...promoted,promotedAt:"2026-12-15T06:00:00.000Z"}],[{studentId:"p",grade:6}]);
+ assert.equal(roster.length,1);
+ assert.equal(roster[0].grade,6);
+ assert.equal(roster[0].examGrade,6);
+});
 test("publish all supersedes earlier one-person hide or publication",()=>{
  assert.equal(resultIsPublished({published:true},{published:false}),false);
  assert.equal(resultIsPublished({published:false},{published:true}),true);

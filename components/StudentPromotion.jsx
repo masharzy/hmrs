@@ -23,7 +23,8 @@ export default function StudentPromotion({ students, exams = [], target, working
   const movable = pool.filter(s => Number(s.grade) < 10);
   const board = pool.filter(s => Number(s.grade) >= 10 && !s.boardPromoted);
   const undo = one && Number(one.grade) >= 10 && one.boardPromoted;
-  const rankGrade = one ? Number(one.grade) : Number(grade);\n  const rankable = exams.filter(e => !e.deleted && rankGrade && rankGrade < 10 && examAppliesToGrade(e, rankGrade));
+  const rankGrade = one ? Number(one.grade) : Number(grade);
+  const rankable = exams.filter(e => !e.deleted && rankGrade && rankGrade < 10 && examAppliesToGrade(e, rankGrade));
   const rankExam = rankable.find(e => e.id === rankExamId);
   const needsGroup = movable.some(s => Number(s.grade) === 8 && !s.group);
   const cohortSelected = !!grade && (Number(grade) < 9 || !!group);

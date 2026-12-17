@@ -4,11 +4,11 @@ import {AlertTriangle,Check,Eye,EyeOff,Trash2,Users} from "lucide-react";
 import {enNumber,enGrade,enStream} from "../lib/result-english.js";
 import {examScopeLabel,examStudents} from "../lib/exam-scope.js";
 const n=v=>enNumber(v??0);
-export default function ResultPublishControls({exams,examId,students,selectedStudent,mode="grid",request,mutate,working,onDelete,onPublicationChange,onStatusChange}){
+export default function ResultPublishControls({exams,examId,students,marks=[],selectedStudent,mode="grid",request,mutate,working,onDelete,onPublicationChange,onStatusChange}){
  const [audit,setAudit]=useState(null),[loading,setLoading]=useState(false);
  const [individualPublished,setIndividualPublished]=useState(null);
  const exam=exams.find(e=>e.id===examId);
- const eligible=exam?examStudents(exam,students):[];
+ const eligible=exam?examStudents(exam,students,marks):[];
  const selected=eligible.find(s=>s.id===selectedStudent);
  useEffect(()=>{setAudit(null)},[examId]);
  useEffect(()=>{

@@ -237,7 +237,7 @@ async function handleGet(req) {
        store.collection("marks").where("examId","==",examId).limit(5000).get()
       ]);
       if(!ex.exists||ex.data()?.deleted)return fail("Exam not found",404);
-      const summary=buildResultSummary({students:examStudents(ex.data(),asDocs(studentsSnap)),marks:asDocs(marksSnap),
+      const summary=buildResultSummary({students:examStudents(ex.data(),asDocs(studentsSnap),asDocs(marksSnap)),marks:asDocs(marksSnap),
        grade:gradeParam==="all"?"all":parseBanglaNumber(gradeParam),group,subjectId});
       return json({summary});
     }
@@ -256,7 +256,7 @@ async function handleGet(req) {
       ]);
       if(!ex.exists||ex.data()?.deleted)return fail("Exam not found",404);
       const roster=studentId?(studentsSnap.exists?[{id:studentsSnap.id,...studentsSnap.data()}]:[]):asDocs(studentsSnap);
-      return json({examId,audit:auditExamScores(examStudents(ex.data(),roster),asDocs(marksSnap))});
+      return json({examId,audit:auditExamScores(examStudents(ex.data(),roster,asDocs(marksSnap)),asDocs(marksSnap))});
     }
     if(resource==="guardian.requests"){
       needRole(actor,["principal","assistant_principal","staff_manager"]);
@@ -374,7 +374,7 @@ async function handleGet(req) {
       // has permission to edit some subjects; no other subject scores are exposed.
       let gpaByStudent={},ticket;
       if(scoped){
-       const roster=asDocs(await store.collection("students").where("grade","==",grade).limit(950).get()).filter(x=>!x.deleting);
+       const roster=examStudents(exam,asDocs(await store.collection("students").limit(950).get()),allMarks).filter(x=>Number(x.grade)===grade);
        const subjectMap=new Map();
        for(const mark of allMarks){
         if(!subjectMap.has(mark.studentId))subjectMap.set(mark.studentId,{});
@@ -774,7 +774,8 @@ async function handlePost(req,ctx) {
       // Optional: give new rolls by merit in the chosen exam (complete results ranked by total marks;
       // anyone without a complete result follows, in old-roll order).
       const rankExamId = cleanText(body.rankExamId, 150);
-      const rankOf = new Map();\n      const completeRanked = new Set();
+      const rankOf = new Map();
+      const completeRanked = new Set();
       if (rankExamId && !rankExamId.includes("/") && !revoke) {
         const examSnap = await store.collection("exams").doc(rankExamId).get();
         if (!examSnap.exists || examSnap.data()?.deleted) return fail("র‍্যাঙ্কিংয়ের পরীক্ষা পাওয়া যায়নি", 404);
@@ -1597,11 +1598,12 @@ async function handlePost(req,ctx) {
       const examId=cleanText(body.examId,150),studentId=cleanText(body.studentId,150);
       if(!examId||!studentId||examId.includes("/")||studentId.includes("/"))
        return fail("পরীক্ষা ও শিক্ষার্থী নির্বাচন করুন");
-      const [examSnap,studentSnap]=await Promise.all([
-       store.collection("exams").doc(examId).get(),store.collection("students").doc(studentId).get()
+      const [examSnap,studentSnap,studentMarksSnap]=await Promise.all([
+       store.collection("exams").doc(examId).get(),store.collection("students").doc(studentId).get(),
+       store.collection("marks").where("examId","==",examId).where("studentId","==",studentId).limit(100).get()
       ]);
       if(!examSnap.exists||examSnap.data()?.deleted||!studentSnap.exists||studentSnap.data()?.deleting)return fail("Exam or student not found",404);
-      if(!examAppliesToStudent(examSnap.data(),studentSnap.data()))return fail("এই পরীক্ষা শিক্ষার্থীর শ্রেণির জন্য নয়",409);
+      if(!examStudents(examSnap.data(),[{id:studentSnap.id,...studentSnap.data()}],asDocs(studentMarksSnap)).length)return fail("এই পরীক্ষা শিক্ষার্থীর শ্রেণির জন্য নয়",409);
       const published=body.published===true;
       if(published&&!body.allowIncomplete){
        const subjects=await store.collection("marks").where("examId","==",examId).limit(5000).get();
@@ -1625,7 +1627,7 @@ async function handlePost(req,ctx) {
         store.collection("students").limit(950).get(),
         store.collection("marks").where("examId","==",ref.id).limit(5000).get()
        ]);
-       const audit=auditExamScores(examStudents(examSnap.data(),asDocs(rosterSnap)),asDocs(marksSnap));
+       const audit=auditExamScores(examStudents(examSnap.data(),asDocs(rosterSnap),asDocs(marksSnap)),asDocs(marksSnap));
        if(audit.incompleteCount)return json({error:"কিছু শিক্ষার্থীর নম্বর অসম্পূর্ণ; আগে Preview দেখুন",audit},409);
       }
       // Advance the version so "publish all" also supersedes earlier per-student hides.

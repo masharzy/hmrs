@@ -39,7 +39,8 @@ export async function GET() {
     const teachers = teachersResult.status === "fulfilled"
       ? publicTeachers(teachersResult.value.docs.map(d => d.data()))
       : [];
-    const publicStaff = publicStaffResult.status === "fulfilled" ? publicStaffResult.value.docs.map(d => ({ name: String(d.data().name || "").trim().slice(0,120), designation: String(d.data().designation || "").trim().slice(0,120), isClassTeacher:false, homeroom:[], subjects:[], photoUrl:"", phone:"" })).filter(x => x.name && x.designation) : [];\n    const body = { notices, settings, routines, teachers: [...teachers, ...publicStaff], ...(settingsResult.status === "rejected" ? { setupRequired: true } : {}) };
+    const publicStaff = publicStaffResult.status === "fulfilled" ? publicStaffResult.value.docs.map(d => ({ name: String(d.data().name || "").trim().slice(0,120), designation: String(d.data().designation || "").trim().slice(0,120), isClassTeacher:false, homeroom:[], subjects:[], photoUrl:"", phone:"" })).filter(x => x.name && x.designation) : [];
+    const body = { notices, settings, routines, teachers: [...teachers, ...publicStaff], ...(settingsResult.status === "rejected" ? { setupRequired: true } : {}) };
     const failed = [noticeResult, settingsResult, routinesResult, teachersResult, publicStaffResult].some(r => r.status === "rejected");
     return failed ? unavailable(body) : cached(body);
   } catch {

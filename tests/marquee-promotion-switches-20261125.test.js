@@ -26,7 +26,7 @@ test("student promotion is principal-only and skips class 10", () => {
   const i = api.indexOf('action === "student.promote"');
   assert.ok(i > 0);
   assert.match(api.slice(i, i + 300), /needRole\(actor,\["principal","staff_manager"\]\)/);
-  assert.match(api.slice(i, i + 4000), /grade >= 10/);
+  assert.match(api.slice(i, i + 6000), /grade >= 10/);
   assert.match(read("components/DashboardPortal.jsx"), /<StudentPromotion/);
 });
 test("attendance keeps class and group (9-10) filters", () => {
