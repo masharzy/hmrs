@@ -64,6 +64,16 @@ const Field=({label,children})=><label className="field">{label}{children}</labe
 const Input=({value,onChange,placeholder="",type="text",min,step,required=true,...rest})=><input type={type==="number"?"text":type} inputMode={type==="number"?"decimal":undefined} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} min={min} step={step} required={required} {...rest}/>;
 const Select=({value,onChange,choices})=><select value={value} onChange={e=>onChange(e.target.value)}>{choices.map(([v,label])=><option key={v} value={v}>{label}</option>)}</select>;
 const gradeChoices=[6,7,8,9,10].map(g=>[String(g),enGrade(g)]);
+const studentContactMobile=student=>{
+ for(const value of [student?.studentPhone,student?.fatherPhone,student?.motherPhone]){
+  const raw=toAsciiDigits(String(value||"")).replace(/[^0-9]/g,"");
+  if(/^01[3-9][0-9]{8}$/.test(raw))return raw;
+  if(/^8801[3-9][0-9]{8}$/.test(raw))return "0"+raw.slice(3);
+  if(/^1[3-9][0-9]{8}$/.test(raw))return "0"+raw;
+ }
+ return "";
+};
+const studentContactLabel=student=>studentContactMobile(student)===guardianMobile(student)?"অভিভাবকের নম্বর":"শিক্ষার্থীর নম্বর";
 const guardianMobile=student=>{
  for(const value of [student?.fatherPhone,student?.motherPhone]){
   const raw=toAsciiDigits(String(value||"")).replace(/[^0-9]/g,"");
@@ -102,6 +112,21 @@ function AttendanceContactActions({student,status}){
    <a className="btn sm" href={"tel:"+phone}><Phone size={14}/> Call</a>
   </div>
   {status==="absent"&&<p className="muted text-xs mb-0">{operator?operator+" SIM নির্বাচিত":"SMS পাঠানোর SIM নির্বাচন করুন"}। SMS অ্যাপে Send চাপুন; প্রয়োজনে ফোনের SIM chooser থেকে SIM বেছে নিন।</p>}
+ </div>;
+}
+
+function TeacherStudentContactActions({student}){
+ const phone=studentContactMobile(student);
+ if(!phone)return <span className="muted text-xs">শিক্ষার্থী/অভিভাবকের নম্বর নেই</span>;
+ const whatsapp="88"+phone.replace(/^0/,"");
+ const message="আসসালামু আলাইকুম, "+student.name+"। (শ্রেণি "+toAsciiDigits(student.grade)+", রোল "+toAsciiDigits(student.roll)+") — হাজী মতিউর রহমান সরকার উচ্চ বিদ্যালয় থেকে যোগাযোগ করছি।";
+ return <div className="grid gap-1 min-w-[150px]">
+  <div className="inline-actions">
+   <a className="btn sm" href={"https://wa.me/"+whatsapp+"?text="+encodeURIComponent(message)} target="_blank" rel="noopener noreferrer"><MessageCircle size={14}/> WhatsApp মেসেজ</a>
+   <a className="btn sm" href={"https://wa.me/"+whatsapp} target="_blank" rel="noopener noreferrer" title="WhatsApp chat খুলবে; এরপর WhatsApp-এর Call আইকনে চাপুন"><Phone size={14}/> WhatsApp কল</a>
+   <a className="btn sm" href={"tel:"+phone}><Phone size={14}/> সাধারণ কল</a>
+  </div>
+  <p className="muted text-xs mb-0">{studentContactLabel(student)} · WhatsApp কলের জন্য চ্যাট খুলে Call আইকনে চাপুন।</p>
  </div>;
 }
 
@@ -696,7 +721,7 @@ export default function DashboardPortal() {
          <td>{formatClassEnglish(toAsciiDigits(s.grade),s.group)}</td>
          <td>{toAsciiDigits(s.roll)}</td><td>BDT  {toAsciiDigits(s.due||0)}</td>
          <td><div className="inline-actions"><button className="btn sm" onClick={()=>{chooseStudent(s.id);window.history.pushState(null,"","/dashboard/marks")}}><FilePenLine size={14}/> Marks</button>
-          <>{["principal","staff_manager"].includes(actor.role)&&<PrincipalGuardianActions student={s} request={request}/>}{actor.role==="class_teacher"&&<AttendanceContactActions student={s} status="contact"/>}
+          <>{["principal","staff_manager"].includes(actor.role)&&<PrincipalGuardianActions student={s} request={request}/>}{["teacher","class_teacher"].includes(actor.role)&&<TeacherStudentContactActions student={s}/>}
            <button className="btn sm" onClick={()=>setEditing({type:"student",item:s})}><Pencil size={14}/> Edit</button>
            {pendingByStudent.get(s.id)&&<button className="btn sm" onClick={()=>setActiveApplicationId(pendingByStudent.get(s.id).id)}>Application</button>}
            {["principal","staff_manager"].includes(actor.role)&&<button className="btn sm" onClick={()=>setPromoting({student:s})}><ArrowUpCircle size={14}/> {Number(s.grade)>=10?(s.boardPromoted?"Board ✓":"Promote to Board"):"Promote"}</button>}{["principal","assistant_principal","staff_manager"].includes(actor.role)&&<button className="btn sm" onClick={()=>setDemoting(s)}><ArrowDownCircle size={14}/> Demote</button>}
@@ -708,7 +733,7 @@ export default function DashboardPortal() {
             onClick={()=>setEditing({type:"student",item:s})}><AlertTriangle size={15}/> Incomplete Information</button>}
            <p className="muted text-xs mt-1">{formatClassEnglish(toAsciiDigits(s.grade),s.group)} · Roll {toAsciiDigits(s.roll)} · Dues BDT  {toAsciiDigits(s.due||0)}</p>
          <div className="inline-actions mt-3"><button className="btn sm" onClick={()=>{chooseStudent(s.id);window.history.pushState(null,"","/dashboard/marks")}}><FilePenLine size={14}/> Marks</button>
-          <>{["principal","staff_manager"].includes(actor.role)&&<PrincipalGuardianActions student={s} request={request}/>}{actor.role==="class_teacher"&&<AttendanceContactActions student={s} status="contact"/>}
+          <>{["principal","staff_manager"].includes(actor.role)&&<PrincipalGuardianActions student={s} request={request}/>}{["teacher","class_teacher"].includes(actor.role)&&<TeacherStudentContactActions student={s}/>}
            <button className="btn sm" onClick={()=>setEditing({type:"student",item:s})}><Pencil size={14}/> Edit</button>
            {["principal","staff_manager"].includes(actor.role)&&<button className="btn sm" onClick={()=>setPromoting({student:s})}><ArrowUpCircle size={14}/> {Number(s.grade)>=10?(s.boardPromoted?"Board ✓":"Promote to Board"):"Promote"}</button>}{["principal","assistant_principal","staff_manager"].includes(actor.role)&&<button className="btn sm" onClick={()=>setDemoting(s)}><ArrowDownCircle size={14}/> Demote</button>}
            {["principal","staff_manager"].includes(actor.role)&&<button className="btn sm danger" onClick={()=>setDeleting(s)}><Trash2 size={14}/> Delete</button>}</></div>
