@@ -25,7 +25,8 @@ const AccountManager=dynamic(()=>import("./AccountManager"),{ssr:false});
 const AccountPinReset=dynamic(()=>import("./AccountPinReset"),{ssr:false});
 const GuardianRequestManager=dynamic(()=>import("./GuardianRequestManager"),{ssr:false});
 
-import { Pager, PrincipalRecordEditor, DeleteStudentModal } from "./PrincipalRecordEditor";\nconst PublicStaffManager=dynamic(()=>import("./PublicStaffManager"),{ssr:false});
+import { Pager, PrincipalRecordEditor, DeleteStudentModal } from "./PrincipalRecordEditor";
+const PublicStaffManager=dynamic(()=>import("./PublicStaffManager"),{ssr:false});
 const StaffAttendance=dynamic(()=>import("./StaffAttendance"),{ssr:false});
 const StaffLeave=dynamic(()=>import("./StaffLeave"),{ssr:false});
 import { toBanglaDigits, toAsciiDigits, gradeLabel } from "../lib/bangla-numbers";
