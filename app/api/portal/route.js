@@ -1597,11 +1597,12 @@ async function handlePost(req,ctx) {
       const examId=cleanText(body.examId,150),studentId=cleanText(body.studentId,150);
       if(!examId||!studentId||examId.includes("/")||studentId.includes("/"))
        return fail("পরীক্ষা ও শিক্ষার্থী নির্বাচন করুন");
-      const [examSnap,studentSnap]=await Promise.all([
-       store.collection("exams").doc(examId).get(),store.collection("students").doc(studentId).get()
+      const [examSnap,studentSnap,studentMarksSnap]=await Promise.all([
+       store.collection("exams").doc(examId).get(),store.collection("students").doc(studentId).get(),
+       store.collection("marks").where("examId","==",examId).where("studentId","==",studentId).limit(100).get()
       ]);
       if(!examSnap.exists||examSnap.data()?.deleted||!studentSnap.exists||studentSnap.data()?.deleting)return fail("Exam or student not found",404);
-      if(!examAppliesToStudent(examSnap.data(),studentSnap.data()))return fail("এই পরীক্ষা শিক্ষার্থীর শ্রেণির জন্য নয়",409);
+      if(!examStudents(examSnap.data(),[{id:studentSnap.id,...studentSnap.data()}],asDocs(studentMarksSnap)).length)return fail("এই পরীক্ষা শিক্ষার্থীর শ্রেণির জন্য নয়",409);
       const published=body.published===true;
       if(published&&!body.allowIncomplete){
        const subjects=await store.collection("marks").where("examId","==",examId).limit(5000).get();
