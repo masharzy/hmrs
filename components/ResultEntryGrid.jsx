@@ -5,7 +5,7 @@ import ResultSummary from "./ResultSummary.jsx";
 import { getStudentSubjects,evaluateTranscript,failedPartKeys } from "../lib/academic";
 import {buildCohortRankings} from "../lib/result-metrics.js";
 import {formatResultGpa} from "../lib/result-display.js";
-import {examScopeGrade,examAppliesToStudent,examScopeLabel,examStudents} from "../lib/exam-scope.js";
+import {examScopeGrade,examScopeLabel,examStudents} from "../lib/exam-scope.js";
 import { allowedSubjects } from "../lib/staff-permissions.js";
 import { toAsciiDigits } from "../lib/bangla-numbers";
 import { cacheGet, cachePeek, cacheSet, isFresh, versionParam, sinceParam, kvGet, kvSet, kvDelete } from "../lib/client-cache.js";
