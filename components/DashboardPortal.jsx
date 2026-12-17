@@ -88,7 +88,7 @@ const contactMessage=(student,status)=>{
  return "সম্মানিত অভিভাবক, "+student.name+" (শ্রেণি "+toAsciiDigits(student.grade)+", রোল "+toAsciiDigits(student.roll)+") "+situation+"। অনুগ্রহ করে বিদ্যালয়ের সঙ্গে যোগাযোগ করুন। — হাজী মতিউর রহমান সরকার উচ্চ বিদ্যালয়";
 };
 const phoneLink=(student,status)=>{
- const phone=guardianMobile(student).replace(/^0/,"88");
+ const phone=guardianMobile(student).replace(/^0/,"880");
  return phone?"https://wa.me/"+phone+"?text="+encodeURIComponent(contactMessage(student,status)):"#";
 };
 const smsLink=(student,status)=>{
@@ -118,7 +118,7 @@ function AttendanceContactActions({student,status}){
 function TeacherStudentContactActions({student}){
  const phone=studentContactMobile(student);
  if(!phone)return <span className="muted text-xs">শিক্ষার্থী/অভিভাবকের নম্বর নেই</span>;
- const whatsapp="88"+phone.replace(/^0/,"");
+ const whatsapp="880"+phone.replace(/^0/,"");
  const message="আসসালামু আলাইকুম, "+student.name+"। (শ্রেণি "+toAsciiDigits(student.grade)+", রোল "+toAsciiDigits(student.roll)+") — হাজী মতিউর রহমান সরকার উচ্চ বিদ্যালয় থেকে যোগাযোগ করছি।";
  return <div className="grid gap-1 min-w-[150px]">
   <div className="inline-actions">
