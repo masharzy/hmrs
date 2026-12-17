@@ -774,7 +774,8 @@ async function handlePost(req,ctx) {
       // Optional: give new rolls by merit in the chosen exam (complete results ranked by total marks;
       // anyone without a complete result follows, in old-roll order).
       const rankExamId = cleanText(body.rankExamId, 150);
-      const rankOf = new Map();\n      const completeRanked = new Set();
+      const rankOf = new Map();
+      const completeRanked = new Set();
       if (rankExamId && !rankExamId.includes("/") && !revoke) {
         const examSnap = await store.collection("exams").doc(rankExamId).get();
         if (!examSnap.exists || examSnap.data()?.deleted) return fail("র‍্যাঙ্কিংয়ের পরীক্ষা পাওয়া যায়নি", 404);
