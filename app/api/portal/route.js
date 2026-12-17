@@ -689,13 +689,7 @@ async function handlePost(req,ctx) {
       const userRef=old.uid ? store.collection("users").doc(old.uid) : null;
       const credRef=old.uid ? store.collection("loginCredentials").doc(old.uid) : null;
       const applicationRef=old.applicationId ? store.collection("admissions").doc(old.applicationId) : null;
-      // Keep cached grade and student name on existing attendance/marks in sync with edits.
-      const historyChanged=Number(old.grade)!==next.grade || old.name!==next.name;
-      const [historicMarks,historicAttendance]=historyChanged?await Promise.all([
-        store.collection("marks").where("studentId","==",id).get(),
-        store.collection("attendance").where("studentId","==",id).get()
-      ]):[{docs:[]},{docs:[]}];
-      if(historicMarks.size+historicAttendance.size>380)return fail("অনেক পুরোনো রেকর্ড আছে; নিরাপদভাবে পরিবর্তনের জন্য প্রশাসকের সহায়তা প্রয়োজন",409);
+      // Historical marks and attendance are exam/date records: never rewrite their class/name snapshots.
       await store.runTransaction(async tx=>{
         const [current,newRoll,oldRoll,newPhone,oldPhone,credential,application,legacyRoll]=await Promise.all([
           tx.get(studentRef),tx.get(newRollRef),rollChanged?tx.get(oldRollRef):null,
@@ -713,6 +707,13 @@ async function handlePost(req,ctx) {
         if(newPhone?.exists&&ownerUid!==old.uid&&ownerAccount?.data()?.role!=="student")
           throw Object.assign(Error("এই নম্বরটি শিক্ষার্থী ছাড়া অন্য ধরনের অ্যাকাউন্টে ব্যবহৃত হচ্ছে"),{status:409});
         const missingFields=incompleteStudentFields({...next,uid:old.uid});
+        if(Number(old.grade)!==next.grade || Number(old.roll)!==next.roll || String(old.group||"")!==String(next.group||"")) {
+          const year=String(old.session||"2026");
+          tx.set(store.collection("studentRollHistory").doc(id+"_"+year+"_"+Number(old.grade)),{
+            studentId:id,session:year,grade:Number(old.grade),group:String(old.group||""),roll:Number(old.roll),
+            recordedAt:iso(),recordedBy:actor.uid,reason:"student.update"
+          },{merge:true});
+        }
         tx.update(studentRef,{...next,importIncomplete:missingFields.length>0,
          missingFields,loginPending:!old.uid,section:FieldValue.delete(),updatedAt:iso(),updatedBy:actor.uid});
         if(isNewRoll || !newRoll.exists)tx.set(newRollRef,{studentId:id,grade:next.grade,group:next.group,roll:next.roll},{merge:true});
@@ -727,10 +728,6 @@ async function handlePost(req,ctx) {
           }
           if(credential?.exists)tx.update(credRef,{phone:next.phone});
         }
-        for(const record of historicMarks.docs)tx.update(record.ref,{grade:next.grade,section:FieldValue.delete()});
-        for(const record of historicAttendance.docs)tx.update(record.ref,{
-          grade:next.grade,studentName:next.name,section:FieldValue.delete()
-        });
         if(application?.exists)tx.update(applicationRef,{
           studentName:next.name,grade:next.grade,group:next.group,
           dob:next.dob,gender:next.gender,birthRegistration:next.birthRegistration,
@@ -877,6 +874,10 @@ async function handlePost(req,ctx) {
           });
           chunk.forEach((pl, k) => {
             if (pl.skip) return;
+            tx.set(store.collection("studentRollHistory").doc(pl.st.id+"_"+String(pl.st.session||"2026")+"_"+Number(pl.st.grade)),{
+              studentId:pl.st.id,session:String(pl.st.session||"2026"),grade:Number(pl.st.grade),
+              group:String(pl.st.group||""),roll:Number(pl.st.roll),recordedAt:iso(),recordedBy:actor.uid,reason:"student.promote"
+            },{merge:true});
             tx.update(store.collection("students").doc(pl.st.id), { ...pl.patch, section: FieldValue.delete(), promotedAt: iso(), promotedFrom: Number(pl.st.grade), updatedBy: actor.uid });
             if (oldReads[k].exists && oldReads[k].data()?.studentId === pl.st.id && pl.oldKey !== pl.newKey)
               tx.delete(store.collection("studentRolls").doc(pl.oldKey));
@@ -940,6 +941,10 @@ async function handlePost(req,ctx) {
         const batch=store.batch();
         for(const [offset,st] of ordered.slice(i,i+200).entries()){
           const roll=i+offset+1;
+          batch.set(store.collection("studentRollHistory").doc(st.id+"_"+String(st.session||"2026")+"_"+targetGrade),{
+            studentId:st.id,session:String(st.session||"2026"),grade:targetGrade,group:String(st.group||""),
+            roll:Number(st.roll),recordedAt:iso(),recordedBy:actor.uid,reason:"student.classMeritRolls"
+          },{merge:true});
           batch.update(store.collection("students").doc(st.id),{roll,session:"2027",updatedAt:iso(),updatedBy:actor.uid});
           batch.set(store.collection("studentRolls").doc(studentKey(targetGrade,roll,st.group)),{studentId:st.id,grade:targetGrade,group:st.group||"",roll},{merge:true});
         }
