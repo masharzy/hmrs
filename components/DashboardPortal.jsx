@@ -181,7 +181,7 @@ export default function DashboardPortal() {
  const [editing,setEditing]=useState(null),[deleting,setDeleting]=useState(null);
  const [activeApplicationId,setActiveApplicationId]=useState("");
  const [page,setPage]=useState(1),[admissionsPage,setAdmissionsPage]=useState(1);
- const [studentGrade,setStudentGrade]=useState(""),[studentGroup,setStudentGroup]=useState(""),[promoting,setPromoting]=useState(null),[demoting,setDemoting]=useState(null),[classSevenRanking,setClassSevenRanking]=useState(false);
+ const [studentGrade,setStudentGrade]=useState(""),[studentGroup,setStudentGroup]=useState(""),[studentSession,setStudentSession]=useState(""),[promoting,setPromoting]=useState(null),[demoting,setDemoting]=useState(null),[classSevenRanking,setClassSevenRanking]=useState(false);
  const [attendanceGrade,setAttendanceGrade]=useState(""),[attendanceGroup,setAttendanceGroup]=useState("");
  const [admissionGrade,setAdmissionGrade]=useState(""),[admissionGroup,setAdmissionGroup]=useState("");
  const [data,setData]=useState({students:[],admissions:[],attendance:[],exams:[],marks:[],ledger:[],notices:[],routines:[],users:[],staffAttendance:[],staffUsers:[],staffLeaveRequests:[],staffLeaveBalances:[],settings:{}});
@@ -443,10 +443,10 @@ export default function DashboardPortal() {
  const activeApplication=(data.pendingApplications||[]).find(a=>a.id===activeApplicationId);
  const attendanceByStudent=useMemo(()=>new Map((data.attendance||[]).map(a=>[a.studentId,a])),[data.attendance]);
  const filtered=useMemo(()=>[...students].sort((a,b)=>Number(a.grade)-Number(b.grade)||String(a.group||"").localeCompare(String(b.group||""))||Number(a.roll)-Number(b.roll)).filter(s=>
-   (tab!=="students"||(!studentGrade||Number(s.grade)===Number(studentGrade))&&(!studentGroup||s.group===studentGroup))&&
+   (tab!=="students"||(!studentGrade||Number(s.grade)===Number(studentGrade))&&(!studentGroup||s.group===studentGroup)&&(!studentSession||String(s.session||"2026")===studentSession))&&
     (tab!=="attendance"||(!attendanceGrade||Number(s.grade)===Number(attendanceGrade))&&(!attendanceGroup||s.group===attendanceGroup))&&
    (s.name+" "+s.roll+" "+s.grade+" "+formatClassEnglish(s.grade,s.group)+" "+toAsciiDigits(s.roll)+" "+toAsciiDigits(s.grade)).toLowerCase().includes(query.toLowerCase())
- ),[students,query,tab,studentGrade,studentGroup,attendanceGrade,attendanceGroup]);
+ ),[students,query,tab,studentGrade,studentGroup,studentSession,attendanceGrade,attendanceGroup]);
  const visiblePage=Math.min(page,Math.max(1,Math.ceil(filtered.length/25)));
  const pageItems=filtered.slice((visiblePage-1)*25,visiblePage*25);
  const admissions=data.admissions||[];
@@ -708,6 +708,7 @@ export default function DashboardPortal() {
         <div className="dashboard-toolbar"><div><h2 className="section-title">Student Records</h2><p className="muted text-xs">{toAsciiDigits(filtered.length)} students</p></div>
          {["principal","staff_manager"].includes(actor.role)&&<><button className="btn" onClick={()=>setPromoting({})}><ArrowUpCircle size={15}/> Promote Students</button><button className="btn" onClick={()=>setClassSevenRanking(true)}><GraduationCap size={15}/> ৭ম শ্রেণির মেধাক্রমে রোল</button></>}
          <div className="hmrs-student-filters">
+           <label className="field">Academic year<select value={studentSession} onChange={e=>{setStudentSession(e.target.value);setPage(1)}}><option value="">All years</option><option value="2026">2026</option><option value="2027">2027</option></select></label>
            <label className="field">Class<select value={studentGrade} onChange={e=>{setStudentGrade(e.target.value);setStudentGroup("");setPage(1)}}>
             <option value="">All Classes</option>{gradeChoices.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
            {Number(studentGrade)>=9&&<label className="field">Group<select value={studentGroup} onChange={e=>{setStudentGroup(e.target.value);setPage(1)}}>
