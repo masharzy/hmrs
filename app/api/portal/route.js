@@ -709,7 +709,7 @@ async function handlePost(req,ctx) {
         const missingFields=incompleteStudentFields({...next,uid:old.uid});
         if(Number(old.grade)!==next.grade || Number(old.roll)!==next.roll || String(old.group||"")!==String(next.group||"")) {
           const year=String(old.session||"2026");
-          tx.set(store.collection("studentRollHistory").doc(id+"_"+year+"_"+Number(old.grade)),{
+          tx.set(store.collection("studentRollHistory").doc(id+"_"+year+"_"+Number(old.grade)+"_r"+Number(old.roll)),{
             studentId:id,session:year,grade:Number(old.grade),group:String(old.group||""),roll:Number(old.roll),
             recordedAt:iso(),recordedBy:actor.uid,reason:"student.update"
           },{merge:true});
@@ -874,7 +874,7 @@ async function handlePost(req,ctx) {
           });
           chunk.forEach((pl, k) => {
             if (pl.skip) return;
-            tx.set(store.collection("studentRollHistory").doc(pl.st.id+"_"+String(pl.st.session||"2026")+"_"+Number(pl.st.grade)),{
+            tx.set(store.collection("studentRollHistory").doc(pl.st.id+"_"+String(pl.st.session||"2026")+"_"+Number(pl.st.grade)+"_r"+Number(pl.st.roll)),{
               studentId:pl.st.id,session:String(pl.st.session||"2026"),grade:Number(pl.st.grade),
               group:String(pl.st.group||""),roll:Number(pl.st.roll),recordedAt:iso(),recordedBy:actor.uid,reason:"student.promote"
             },{merge:true});
@@ -941,7 +941,7 @@ async function handlePost(req,ctx) {
         const batch=store.batch();
         for(const [offset,st] of ordered.slice(i,i+200).entries()){
           const roll=i+offset+1;
-          batch.set(store.collection("studentRollHistory").doc(st.id+"_"+String(st.session||"2026")+"_"+targetGrade),{
+          batch.set(store.collection("studentRollHistory").doc(st.id+"_"+String(st.session||"2026")+"_"+targetGrade+"_r"+Number(st.roll)),{
             studentId:st.id,session:String(st.session||"2026"),grade:targetGrade,group:String(st.group||""),
             roll:Number(st.roll),recordedAt:iso(),recordedBy:actor.uid,reason:"student.classMeritRolls"
           },{merge:true});
@@ -981,6 +981,10 @@ async function handlePost(req,ctx) {
         if(occupant&&occupant!==id)throw Object.assign(Error("এই শ্রেণি ও বিভাগে রোলটি অন্য শিক্ষার্থীর দখলে আছে। অন্য রোল দিন।"),{status:409});
         const freshKey=studentKey(fresh.data().grade,fresh.data().roll,fresh.data().group);
         if(freshKey!==oldKey)throw Object.assign(Error("শিক্ষার্থীর শ্রেণি/রোল ইতিমধ্যে পরিবর্তিত হয়েছে। তালিকা রিফ্রেশ করে আবার চেষ্টা করুন।"),{status:409});
+        tx.set(store.collection("studentRollHistory").doc(id+"_"+String(fresh.data().session||"2026")+"_"+Number(fresh.data().grade)+"_r"+Number(fresh.data().roll)),{
+          studentId:id,session:String(fresh.data().session||"2026"),grade:Number(fresh.data().grade),
+          group:String(fresh.data().group||""),roll:Number(fresh.data().roll),recordedAt:iso(),recordedBy:actor.uid,reason:"student.demote"
+        },{merge:true});
         tx.update(studentRef,patch);
         if(oldIndex.exists&&oldIndex.data()?.studentId===id&&oldKey!==newKey)tx.delete(oldRollRef);
         tx.set(newRollRef,{studentId:id,grade,group,roll},{merge:true});
