@@ -374,7 +374,7 @@ async function handleGet(req) {
       // has permission to edit some subjects; no other subject scores are exposed.
       let gpaByStudent={},ticket;
       if(scoped){
-       const roster=asDocs(await store.collection("students").where("grade","==",grade).limit(950).get()).filter(x=>!x.deleting);
+       const roster=examStudents(exam,asDocs(await store.collection("students").limit(950).get()),allMarks).filter(x=>Number(x.grade)===grade);
        const subjectMap=new Map();
        for(const mark of allMarks){
         if(!subjectMap.has(mark.studentId))subjectMap.set(mark.studentId,{});
