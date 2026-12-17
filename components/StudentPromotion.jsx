@@ -39,8 +39,8 @@ export default function StudentPromotion({ students, exams = [], target, working
     <div className="flex justify-between items-center gap-3 mb-3"><h3 className="font-bold flex items-center gap-2"><ArrowUpCircle size={18}/> {one ? "Promote Student" : "Promote Students"}</h3>
       <button type="button" className="btn sm" onClick={onClose} aria-label="Close"><X size={15}/></button></div>
     {result ? <div className="grid gap-3">
-      {(result.promoted>0||!(result.boardPromoted||result.boardRevoked))&&<div className="alert">{toAsciiDigits(result.promoted)} students promoted to the next class.{result.ranked>0&&" New rolls were given by merit rank for "+toAsciiDigits(result.ranked)+" students."}</div>}
-      {result.boardPromoted>0&&<div className="alert">{toAsciiDigits(result.boardPromoted)} Class 10 students marked “Promoted to Board Exam”.</div>}
+      {(result.promoted>0||!(result.boardPromoted||result.boardRevoked))&&<div className="alert">{toAsciiDigits(result.promoted)} students promoted to the next class for academic year 2027.{result.ranked>0&&" New rolls were given by merit rank for "+toAsciiDigits(result.ranked)+" students."}</div>}
+      {result.boardPromoted>0&&<div className="alert">{toAsciiDigits(result.boardPromoted)} Class 10 students marked “Promoted to Board Exam” for academic year 2027.</div>}
       {result.boardRevoked>0&&<div className="alert">Board-exam promotion removed.</div>}
       {!!result.skipped?.length && <div className="alert danger"><b>{toAsciiDigits(result.skipped.length)} not promoted:</b>
         <ul className="mt-1 text-sm">{result.skipped.slice(0, 15).map(s => <li key={s.id}>{s.name} — {s.reason === "বিভাগ নেই" ? "no group selected" : s.reason}</li>)}</ul></div>}
@@ -69,7 +69,7 @@ export default function StudentPromotion({ students, exams = [], target, working
           {rankable.map(e => <option key={e.id} value={e.id}>By merit rank in: {e.name} ({examScopeGrade(e) ? enGrade(examScopeGrade(e)) : "All classes"})</option>)}</select>
         {rankExam && <small className="alert" style={{display:"block"}}>New roll will follow the student's merit position in <b>{rankExam.name}</b>. For bulk promotion, positions are assigned across the selected class cohort.</small>}
         <small className="muted">Merit is calculated separately for each class; Classes 9–10 are ranked separately by group. Only complete results are ranked. You can edit any roll afterwards.</small></label>}
-      <div className="alert">Only the selected class and group are included. Roll conflicts are checked before saving. Student details, previous marks and attendance are preserved.</div>
+      <div className="alert">Only the selected class and group are included. After promotion, the academic year will be set to 2027 for every promoted student. Roll conflicts are checked before saving. Student details, previous marks and attendance are preserved.</div>
       <div className="inline-actions"><button className="btn primary" disabled={working || (one ? !(movable.length || board.length || undo) : !cohortSelected || !(movable.length || board.length) || (needsGroup && !groupFor9))} onClick={run}>
         <ArrowUpCircle size={15}/> {working ? "Promoting…" : one ? "Promote" : "Promote " + toAsciiDigits(movable.length + board.length) + " students"}</button>
         <button className="btn" onClick={onClose}>Cancel</button></div>
