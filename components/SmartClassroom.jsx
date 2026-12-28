@@ -1,7 +1,9 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {Pencil, Eraser, Circle, Triangle, Minus, Undo2, Redo2, Trash2, Type, Volume2, Save, BookOpen, Calculator, Ruler, Square, Clock, FileText, Sparkles, ScanText} from "lucide-react";
+import { firebaseAuth } from "../lib/firebase-client";
 
+const imageCache=new Map();
 const formulas=[
  ["(a+b)²","(a + b)² = a² + 2ab + b²"],["(a-b)²","(a - b)² = a² - 2ab + b²"],
  ["a²-b²","a² - b² = (a+b)(a-b)"],["ত্রিভুজের ক্ষেত্রফল","ক্ষেত্রফল = ½ × ভূমি × উচ্চতা"],
@@ -49,8 +51,8 @@ export default function SmartClassroom(){
  const draw=(ctx,list)=>{
   const c=canvasRef.current;if(!c)return;ctx.clearRect(0,0,c.width,c.height);ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);
   list.forEach(s=>{ctx.save();ctx.strokeStyle=s.color;ctx.lineWidth=s.size;ctx.lineCap="round";ctx.lineJoin="round";
-   if(s.type==="text"){ctx.fillStyle=s.color;ctx.font="24px sans-serif";ctx.fillText(s.text,s.x,s.y)}
-   else if(s.type==="image"){const img=new Image();img.onload=()=>ctx.drawImage(img,s.x,s.y,s.w,s.h);img.src=s.src}
+   if(s.type==="text"){ctx.fillStyle=s.color;ctx.font='24px "Noto Sans Bengali","Nirmala UI",sans-serif';ctx.fillText(s.text,s.x,s.y)}
+   else if(s.type==="image"){let img=imageCache.get(s.src);if(!img){img=new Image();imageCache.set(s.src,img);img.onload=()=>{const canvas=canvasRef.current;if(canvas){const context=canvas.getContext("2d");draw(context,list)}};img.src=s.src}else if(img.complete)ctx.drawImage(img,s.x,s.y,s.w,s.h)}
    else if(s.type==="ellipse"){ctx.beginPath();ctx.ellipse(s.x+s.w/2,s.y+s.h/2,s.w/2,s.h/2,0,0,Math.PI*2);ctx.stroke()}
    else if(s.type==="triangle"){ctx.beginPath();ctx.moveTo(s.x+s.w/2,s.y);ctx.lineTo(s.x+s.w,s.y+s.h);ctx.lineTo(s.x,s.y+s.h);ctx.closePath();ctx.stroke()}
    else if(s.type==="square")ctx.strokeRect(s.x,s.y,s.w,s.h);
@@ -67,7 +69,7 @@ export default function SmartClassroom(){
  const move=e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))return;const p=point(e);setStrokes(v=>{const n=[...v],last={...n[n.length-1],points:[...n[n.length-1].points,p]};n[n.length-1]=last;return n})};
  const end=()=>setStrokes(v=>{if(!v.length)return v;const last=v[v.length-1];if(last.type!=="pen")return v;const shape=fitShape(last.points);if(!shape)return v;const next=[...v.slice(0,-1),{...shape,color:last.color,size:last.size}];return next});
  const addText=()=>{if(!text.trim())return;setStrokes(v=>[...v,{type:"text",text:text.trim(),x:35,y:55+v.filter(s=>s.type==="text").length*34,color,size}]);setText("")};
- const runBoardAI=async action=>{const canvas=canvasRef.current;if(!canvas||aiBusy)return;setAiBusy(true);setNotice(action==="recognize"?"Google AI হাতের লেখা পড়ছে...":"Google AI স্কেচ পরিপাটি করছে...");setAiText("");setAiImage("");try{const response=await fetch("/api/smart-classroom-ai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:action,imageData:canvas.toDataURL("image/png")})});const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||data.message||"AI অনুরোধ ব্যর্থ হয়েছে");if(action==="recognize"){setAiText(data.text);setNotice("লেখা শনাক্ত হয়েছে। প্রয়োজন হলে সম্পাদনা করে বোর্ডে বসান।")}else{setAiImage(data.imageData);setNotice("স্কেচের নতুন সংস্করণ তৈরি হয়েছে। গ্রহণ করলে মূল আঁকার ওপর আলাদা স্তর হিসেবে বসবে।")}}catch(error){setNotice(error.message||"AI কাজটি সম্পন্ন করা যায়নি")}finally{setAiBusy(false)}};
+ const runBoardAI=async action=>{const canvas=canvasRef.current;if(!canvas||aiBusy)return;setAiBusy(true);setNotice(action==="recognize"?"Google AI হাতের লেখা পড়ছে...":"Google AI স্কেচ পরিপাটি করছে...");setAiText("");setAiImage("");try{const user=firebaseAuth().currentUser;if(!user)throw new Error("প্রথমে শিক্ষক অ্যাকাউন্টে লগইন করুন");const token=await user.getIdToken();const response=await fetch("/api/smart-classroom-ai",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({mode:action,imageData:canvas.toDataURL("image/jpeg",0.84)})});const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||data.message||"AI অনুরোধ ব্যর্থ হয়েছে");if(action==="recognize"){setAiText(data.text);setNotice("লেখা শনাক্ত হয়েছে। প্রয়োজন হলে সম্পাদনা করে বোর্ডে বসান।")}else{setAiImage(data.imageData);setNotice("স্কেচের নতুন সংস্করণ তৈরি হয়েছে। গ্রহণ করলে মূল আঁকার ওপর আলাদা স্তর হিসেবে বসবে।")}}catch(error){setNotice(error.message||"AI কাজটি সম্পন্ন করা যায়নি")}finally{setAiBusy(false)}};
  const acceptAIImage=()=>{if(!aiImage)return;const c=canvasRef.current;setStrokes(v=>[...v,{type:"image",src:aiImage,x:0,y:0,w:c.clientWidth,h:c.clientHeight,color,size}]);setAiImage("");setNotice("AI-এর পরিমার্জিত ছবি বোর্ডে যোগ হয়েছে; Undo দিয়ে আগের অবস্থায় ফিরতে পারবেন।")};
  const addRecognizedText=()=>{if(!aiText.trim())return;setStrokes(v=>[...v,{type:"text",text:aiText.trim(),x:35,y:55+v.filter(s=>s.type==="text").length*34,color,size}]);setAiText("");setNotice("শনাক্ত করা লেখা বোর্ডে যোগ হয়েছে।")};
  const addFormula=f=>setStrokes(v=>[...v,{type:"text",text:f,x:35,y:55+v.filter(s=>s.type==="text").length*34,color,size}]);
