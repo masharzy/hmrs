@@ -8,17 +8,28 @@ const formulas=[
  ["বৃত্তের ক্ষেত্রফল","A = πr²"],["বৃত্তের পরিধি","C = 2πr"],["পিথাগোরাস","a² + b² = c²"],["দ্বিঘাত সূত্র","x = (−b ± √(b²−4ac)) / 2a"]
 ];
 const ipa={hello:"həˈloʊ",school:"skuːl",teacher:"ˈtiːtʃər",student:"ˈstuːdənt", mathematics:"ˌmæθəˈmætɪks", book:"bʊk", apple:"ˈæpəl", beautiful:"ˈbjuːtɪfəl", english:"ˈɪŋɡlɪʃ", water:"ˈwɔːtər", good:"ɡʊd", morning:"ˈmɔːrnɪŋ"};
+function simplifyStroke(points, epsilon){
+ const distanceToSegment=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y;if(!dx&&!dy)return Math.hypot(p.x-a.x,p.y-a.y);const t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy)));return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy))};
+ if(points.length<=2)return points;
+ let max=0,index=0;for(let i=1;i<points.length-1;i++){const d=distanceToSegment(points[i],points[0],points.at(-1));if(d>max){max=d;index=i}}
+ if(max>epsilon){const left=simplifyStroke(points.slice(0,index+1),epsilon),right=simplifyStroke(points.slice(index),epsilon);return [...left.slice(0,-1),...right]}
+ return [points[0],points.at(-1)];
+}
 function fitShape(points){
- if(points.length<8)return null;
- const xs=points.map(p=>p.x),ys=points.map(p=>p.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),w=maxX-minX,h=maxY-minY;
- if(w<18||h<18)return null;
- const close=Math.hypot(points[0].x-points.at(-1).x,points[0].y-points.at(-1).y)<Math.max(w,h)*.23;
- if(!close)return null;
- const ratio=Math.min(w,h)/Math.max(w,h);
- if(ratio>.72)return {type:"ellipse",x:minX,y:minY,w,h};
- const corners=points.filter((p,i)=>i>0&&i<points.length-1&&Math.hypot(p.x-points[i-1].x,p.y-points[i-1].y)>Math.max(w,h)*.18);
- if(corners.length>=2)return {type:"triangle",x:minX,y:minY,w,h};
- return null;
+ if(points.length<12)return null;
+ const xs=points.map(p=>p.x),ys=points.map(p=>p.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),w=maxX-minX,h=maxY-minY,diag=Math.hypot(w,h);
+ if(w<22||h<22)return null;
+ if(Math.hypot(points[0].x-points.at(-1).x,points[0].y-points.at(-1).y)>Math.max(w,h)*.22)return null;
+ const cx=points.reduce((s,p)=>s+p.x,0)/points.length,cy=points.reduce((s,p)=>s+p.y,0)/points.length;
+ const radii=points.map(p=>Math.hypot(p.x-cx,p.y-cy)),mean=radii.reduce((s,v)=>s+v,0)/radii.length;
+ const radialError=Math.sqrt(radii.reduce((s,v)=>s+(v-mean)**2,0)/radii.length)/(mean||1);
+ if(Math.min(w,h)/Math.max(w,h)>.58&&radialError<.22)return {type:"ellipse",x:minX,y:minY,w,h};
+ const clean=points.filter((p,i)=>i===0||Math.hypot(p.x-points[i-1].x,p.y-points[i-1].y)>2);
+ const vertices=simplifyStroke([...clean,clean[0]],Math.max(5,diag*.045)).slice(0,-1);
+ if(vertices.length<3||vertices.length>6)return null;
+ const area=Math.abs(vertices.reduce((s,p,i)=>{const q=vertices[(i+1)%vertices.length];return s+p.x*q.y-q.x*p.y},0))/2;
+ if(area<diag*diag*.035)return null;
+ return {type:"polygon",points:vertices};
 }
 export default function SmartClassroom(){
  const canvasRef=useRef(null),[tool,setTool]=useState("pen"),[color,setColor]=useState("#173b50"),[size,setSize]=useState(3),[strokes,setStrokes]=useState([]),[redo,setRedo]=useState([]),[text,setText]=useState(""),[phonetic,setPhonetic]=useState(""),[notice,setNotice]=useState(""),[mode,setMode]=useState("board"),[lessonTitle,setLessonTitle]=useState(""),[lessonClass,setLessonClass]=useState(""),[lessonSubject,setLessonSubject]=useState(""),[lessonNotes,setLessonNotes]=useState(""),[duration,setDuration]=useState(5),[seconds,setSeconds]=useState(300),[timerRunning,setTimerRunning]=useState(false),[calcA,setCalcA]=useState(""),[calcB,setCalcB]=useState(""),[calcResult,setCalcResult]=useState("");
@@ -30,7 +41,7 @@ export default function SmartClassroom(){
    else if(s.type==="triangle"){ctx.beginPath();ctx.moveTo(s.x+s.w/2,s.y);ctx.lineTo(s.x+s.w,s.y+s.h);ctx.lineTo(s.x,s.y+s.h);ctx.closePath();ctx.stroke()}
    else if(s.type==="square")ctx.strokeRect(s.x,s.y,s.w,s.h);
    else if(s.type==="line"){ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x+s.w,s.y+s.h);ctx.stroke()}
-   else if(s.type==="line"){ctx.beginPath();ctx.moveTo(s.points[0].x,s.points[0].y);ctx.lineTo(s.points.at(-1).x,s.points.at(-1).y);ctx.stroke()}
+   else if(s.type==="polygon"&&s.points?.length){ctx.beginPath();ctx.moveTo(s.points[0].x,s.points[0].y);s.points.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.closePath();ctx.stroke()}
    else if(s.points?.length){ctx.beginPath();ctx.moveTo(s.points[0].x,s.points[0].y);s.points.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.stroke()}
    ctx.restore();
   });
