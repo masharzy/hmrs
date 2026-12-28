@@ -54,14 +54,18 @@ export async function POST(req) {
       headers: {
         "x-goog-api-key": process.env.GEMINI_API_KEY,
         "Content-Type": "application/json",
-        "Api-Revision": "2026-05-20"
       },
       body: JSON.stringify({
         model,
-        input: [
-          { type: "text", text: prompt },
-          { type: "image", data: image.base64, mime_type: image.mimeType }
-        ]
+        store: false,
+        input: [{
+          type: "user_input",
+          content: [
+            { type: "text", text: prompt },
+            { type: "image", data: image.base64, mime_type: image.mimeType }
+          ]
+        }],
+        ...(mode === "refine" ? { response_format: [{ type: "image", mime_type: "image/png", image_size: "1K", aspect_ratio: "4:3" }] } : {})
       }),
       cache: "no-store",
       signal: AbortSignal.timeout(60000)
@@ -81,11 +85,13 @@ export async function POST(req) {
       return json({ ok: true, mode, text });
     }
 
-    const generated = result?.output_image;
+    const generated = result?.output_image || (Array.isArray(result?.steps)
+      ? result.steps.flatMap(step => Array.isArray(step?.content) ? step.content : []).find(part => part?.type === "image" && part.data)
+      : null);
     if (!generated?.data) {
       return fail("AI ছবি তৈরি করেনি। একটু পরিষ্কার স্কেচ দিয়ে আবার চেষ্টা করুন", 422);
     }
-    const mimeType = /^image\/(png|jpeg|webp)$/.test(generated.mime_type || "")
+    const mimeType = /^image\\/(png|jpeg|webp)$/.test(generated.mime_type || "")
       ? generated.mime_type
       : "image/png";
     return json({ ok: true, mode, imageData: "data:" + mimeType + ";base64," + generated.data });
