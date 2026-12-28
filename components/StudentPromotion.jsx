@@ -14,6 +14,7 @@ export default function StudentPromotion({ students, exams = [], target, working
   const [grade, setGrade] = useState("");
   const [group, setGroup] = useState("");
   const [groupFor9, setGroupFor9] = useState("");
+  const [targetGroup, setTargetGroup] = useState(one?.group || "");
   const [rankExamId, setRankExamId] = useState("");
   const [result, setResult] = useState(null);
   const pool = one ? [one] : students.filter(s =>
@@ -31,7 +32,7 @@ export default function StudentPromotion({ students, exams = [], target, working
 
   async function run() {
     const r = await mutate("student.promote", one
-      ? { studentIds: [one.id], groupFor9, rankExamId: rankExamId || undefined, revoke: !!undo }
+      ? { studentIds: [one.id], groupFor9, targetGroup, rankExamId: rankExamId || undefined, revoke: !!undo }
       : { all: true, grade, group: Number(grade) >= 9 ? group : undefined, groupFor9, rankExamId: rankExamId || undefined });
     if (r) setResult(r);
   }
@@ -60,6 +61,9 @@ export default function StudentPromotion({ students, exams = [], target, working
         </label>}
         <p className="muted text-sm">{!cohortSelected ? "Select the class and, for Classes 9–10, the group to view its students." : <>{toAsciiDigits(movable.length)} students in {enGrade(grade)}{Number(grade)>=9?" · "+enStream(group):""} will move up one class. {toAsciiDigits(board.length)} Class 10 students will be marked “Promoted to Board Exam”.</>}</p>
       </>}
+      {one && Number(one.grade) >= 8 && Number(one.grade) < 10 && <label className="field">পরবর্তী শ্রেণির বিভাগ (প্রয়োজনে সংশোধন করুন)
+        <select value={targetGroup} onChange={e => setTargetGroup(e.target.value)}>
+          <option value="">বিভাগ নির্বাচন করুন</option>{groups.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>}
       {needsGroup && <label className="field">Group for students entering Class 9 (Class 8 has no group)
         <select value={groupFor9} onChange={e => setGroupFor9(e.target.value)}>
           <option value="">Select group…</option>{groups.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>}
@@ -70,7 +74,7 @@ export default function StudentPromotion({ students, exams = [], target, working
         {rankExam && <small className="alert" style={{display:"block"}}>New roll will follow the student's merit position in <b>{rankExam.name}</b>. For bulk promotion, positions are assigned across the selected class cohort.</small>}
         <small className="muted">নির্বাচিত শ্রেণির বার্ষিক পরীক্ষার মোট নম্বর অনুযায়ী মেধাক্রম হবে; নবম–দশম শ্রেণিতে বিভাগভিত্তিক আলাদা মেধাক্রম হবে। অসম্পূর্ণ ফলাফল শেষে পুরোনো রোলের ক্রমে থাকবে।</small></label>}
       <div className="alert">শুধু নির্বাচিত শ্রেণি ও বিভাগ অন্তর্ভুক্ত হবে। পরবর্তী শ্রেণিতে প্রমোশনের সময় শিক্ষাবর্ষ ২০২৭ হবে এবং বার্ষিক পরীক্ষার মেধাক্রম অনুযায়ী রোল দেওয়া হবে। Roll conflicts are checked before saving. Student details, previous marks and attendance are preserved.</div>
-      <div className="inline-actions"><button className="btn primary" disabled={working || (one ? !(movable.length || board.length || undo) || (movable.length > 0 && !rankExamId) : !cohortSelected || !(movable.length || board.length) || (needsGroup && !groupFor9) || (movable.length > 0 && !rankExamId))} onClick={run}>
+      <div className="inline-actions"><button className="btn primary" disabled={working || (one ? !(movable.length || board.length || undo) || (movable.length > 0 && !rankExamId) || (Number(one.grade)===8 && !targetGroup) : !cohortSelected || !(movable.length || board.length) || (needsGroup && !groupFor9) || (movable.length > 0 && !rankExamId))} onClick={run}>
         <ArrowUpCircle size={15}/> {working ? "Promoting…" : one ? "Promote" : "Promote " + toAsciiDigits(movable.length + board.length) + " students"}</button>
         <button className="btn" onClick={onClose}>Cancel</button></div>
     </div>}
