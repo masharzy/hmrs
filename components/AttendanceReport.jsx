@@ -1,5 +1,5 @@
 "use client";
-import React,{useEffect,useMemo,useState} from "react";
+import React,{useEffect,useMemo,useRef,useState} from "react";
 import {toAsciiDigits} from "../lib/bangla-numbers";
 function currentMonth(){
  const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dhaka",year:"numeric",month:"2-digit"}).formatToParts(new Date());
@@ -8,14 +8,15 @@ function currentMonth(){
 }
 export default function AttendanceReport({students=[],request}){
  const [month,setMonth]=useState(currentMonth()),[records,setRecords]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(""),[grade,setGrade]=useState(""),[group,setGroup]=useState("");
+ const requestRef=useRef(request);requestRef.current=request;
  useEffect(()=>{
   let active=true;setLoading(true);setError("");
-  request("attendance.report",{params:"month="+encodeURIComponent(month)})
+  requestRef.current("attendance.report",{params:"month="+encodeURIComponent(month)})
    .then(result=>{if(active)setRecords(result.items||[])})
    .catch(e=>{if(active)setError(e.message||"রিপোর্ট আনা যায়নি")})
    .finally(()=>{if(active)setLoading(false)});
   return ()=>{active=false};
- },[month,request]);
+ },[month]);
  const rows=useMemo(()=>{
   const byStudent=new Map();
   for(const item of records){const v=byStudent.get(item.studentId)||{present:0,absent:0,left_early:0,marked:0};if(["present","absent","left_early"].includes(item.status)){v[item.status]++;v.marked++}byStudent.set(item.studentId,v)}
