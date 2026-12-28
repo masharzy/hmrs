@@ -26,7 +26,7 @@ export default function SmartClassroom(){
   const c=canvasRef.current;if(!c)return;ctx.clearRect(0,0,c.width,c.height);ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);
   list.forEach(s=>{ctx.save();ctx.strokeStyle=s.color;ctx.lineWidth=s.size;ctx.lineCap="round";ctx.lineJoin="round";
    if(s.type==="text"){ctx.fillStyle=s.color;ctx.font="24px Arial";ctx.fillText(s.text,s.x,s.y)}
-   else if(s.type==="ellipse")ctx.strokeRect(s.x,s.y,s.w,s.h);
+   else if(s.type==="ellipse"){ctx.beginPath();ctx.ellipse(s.x+s.w/2,s.y+s.h/2,s.w/2,s.h/2,0,0,Math.PI*2);ctx.stroke()}
    else if(s.type==="triangle"){ctx.beginPath();ctx.moveTo(s.x+s.w/2,s.y);ctx.lineTo(s.x+s.w,s.y+s.h);ctx.lineTo(s.x,s.y+s.h);ctx.closePath();ctx.stroke()}
    else if(s.type==="line"){ctx.beginPath();ctx.moveTo(s.points[0].x,s.points[0].y);ctx.lineTo(s.points.at(-1).x,s.points.at(-1).y);ctx.stroke()}
    else if(s.points?.length){ctx.beginPath();ctx.moveTo(s.points[0].x,s.points[0].y);s.points.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.stroke()}
