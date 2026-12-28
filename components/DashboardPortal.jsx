@@ -966,7 +966,7 @@ export default function DashboardPortal() {
     </>}
    </section>
   </DashboardShell>
-  {promoting&&<StudentPromotion students={students} exams={exams} target={promoting} working={working} mutate={mutate} onClose={()=>setPromoting(null)}/>}
+  {promoting&&<StudentPromotion key={promoting.student?.id||"bulk"} students={students} exams={exams} target={promoting} working={working} mutate={mutate} onClose={()=>setPromoting(null)}/>}
   {demoting&&<StudentDemotion student={demoting} working={working} mutate={mutate} onClose={()=>setDemoting(null)}/>}
   {classSevenRanking&&<ClassSevenMeritRolls exams={exams} students={students} working={working} mutate={mutate} onClose={()=>setClassSevenRanking(false)}/>}
   {(creatingExam||editingExam)&&<ExamCreateModal key={editingExam?.id||"new"} actor={actor}
