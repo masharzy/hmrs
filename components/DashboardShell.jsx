@@ -21,7 +21,7 @@ const descriptions={
  records:"Your attendance and outstanding dues",
  results:"Exam results and marksheets",
  profile:"Your PIN and account security",
- classroom:"Digital teaching whiteboard and learning tools"
+ classroom:"স্মার্ট হোয়াইটবোর্ড, গণিত, জ্যামিতি ও ইংরেজি শেখার ডিজিটাল পাঠদান ব্যবস্থা"
 };
 const workRoutes=new Set(["overview","students","admissions","attendance","staff-attendance","staff-leave","exams","marks","records","results","classroom"]);
 const navGroups=(items)=>[
@@ -115,6 +115,7 @@ export default function DashboardShell({actor,roleName,routes,active,loading=fal
      <strong>{heading}</strong>
     </div>
     <div className="hmrs-topbar-tools">
+     {!["student","guardian"].includes(actor.role)&&<DashboardRouteLink href="/dashboard/classroom" onNavigate={onNavigate} style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 10px",borderRadius:8,background:"#e8f5f1",color:"#087468",fontWeight:700,fontSize:12,textDecoration:"none",whiteSpace:"nowrap"}}><BookOpen size={16}/> স্মার্ট ক্লাসরুম</DashboardRouteLink>}
      <span className="hmrs-topbar-date"><CalendarDays size={16}/>{today}</span>
      {/* Marks keeps its title only in the top bar, so refresh lives here. */}
      {active==="marks"&&<button type="button" className="hmrs-topbar-refresh" onClick={onRefresh} title="Refresh Data" aria-label="Refresh Data"><RefreshCw size={16}/></button>}
