@@ -23,7 +23,7 @@ const descriptions={
  profile:"Your PIN and account security",
  classroom:"Digital teaching whiteboard and learning tools"
 };
-const workRoutes=new Set(["overview","students","admissions","attendance","staff-attendance","staff-leave","exams","marks","records","results"]);
+const workRoutes=new Set(["overview","students","admissions","attendance","staff-attendance","staff-leave","exams","marks","records","results","classroom"]);
 const navGroups=(items)=>[
  {label:"Main Menu",items:items.filter(([key])=>workRoutes.has(key))},
  {label:"Administration & Settings",items:items.filter(([key])=>!workRoutes.has(key))}
