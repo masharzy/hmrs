@@ -678,7 +678,7 @@ export default function DashboardPortal() {
        </>}
       </>:
       <>
-        {tab==="overview"&&<DashboardOverview actor={actor} summary={summary} routes={roles[actor.role]||[]}/>}
+        {tab==="overview"&&<><DashboardOverview actor={actor} summary={summary} routes={roles[actor.role]||[]}/>{actor.role==="principal"&&<AttendanceReport students={students} request={request}/>}</>}
        {tab==="students"&&<>
         {!!incompleteStudents.length&&<section className="hmrs-student-warning" role="status">
           <div className="hmrs-student-warning-head"><AlertTriangle size={18}/><div><b>{toAsciiDigits(incompleteStudents.length)} students have incomplete profiles</b>
