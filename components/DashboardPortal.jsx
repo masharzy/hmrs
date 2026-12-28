@@ -45,6 +45,7 @@ import AttendanceWhatsAppBatch from "./AttendanceWhatsAppBatch";
 import {examAppliesToStudent,examScopeGrade,examScopeLabel,examStudents} from "../lib/exam-scope.js";
 const ExamCreateModal=dynamic(()=>import("./ExamCreateModal"),{ssr:false});
 const ResultPublishControls=dynamic(()=>import("./ResultPublishControls"),{ssr:false});
+const AttendanceReport=dynamic(()=>import("./AttendanceReport"),{ssr:false});
 
 // Parameter-scoped keys keep attendance dates and exam results separate.
 const routeKey=(section,date,examId)=>["attendance","staff-attendance","staff-leave"].includes(section)?section+":"+date:section;
@@ -725,7 +726,7 @@ export default function DashboardPortal() {
           <>{["principal","staff_manager"].includes(actor.role)&&<PrincipalGuardianActions student={s} request={request}/>}{["teacher","class_teacher"].includes(actor.role)&&<TeacherStudentContactActions student={s}/>}
            <button className="btn sm" onClick={()=>setEditing({type:"student",item:s})}><Pencil size={14}/> Edit</button>
            {pendingByStudent.get(s.id)&&<button className="btn sm" onClick={()=>setActiveApplicationId(pendingByStudent.get(s.id).id)}>Application</button>}
-           {["principal","staff_manager"].includes(actor.role)&&<button className="btn sm" disabled={Number(s.grade)>9 || (Number(s.grade)===10 && s.boardPromoted)} onClick={()=>setPromoting({student:s})}><ArrowUpCircle size={14}/> {Number(s.grade)===9?"দশমে প্রমোশন":Number(s.grade)>=10?(s.boardPromoted?"বোর্ড ✓":"বোর্ডে প্রমোশন"):"প্রমোশন"}</button>}{["principal","assistant_principal","staff_manager"].includes(actor.role)&&<button className="btn sm" onClick={()=>setDemoting(s)}><ArrowDownCircle size={14}/> Demote</button>}
+           {["principal","assistant_principal","staff_manager","class_teacher"].includes(actor.role)&&<button className="btn sm" disabled={Number(s.grade)>9 || (Number(s.grade)===10 && s.boardPromoted)} onClick={()=>setPromoting({student:s})}><ArrowUpCircle size={14}/> {Number(s.grade)===9?"দশমে প্রমোশন":Number(s.grade)>=10?(s.boardPromoted?"বোর্ড ✓":"বোর্ডে প্রমোশন"):"প্রমোশন"}</button>}{["principal","assistant_principal","staff_manager"].includes(actor.role)&&<button className="btn sm" onClick={()=>setDemoting(s)}><ArrowDownCircle size={14}/> Demote</button>}
            {["principal","staff_manager"].includes(actor.role)&&<button className="btn sm danger" onClick={()=>setDeleting(s)}><Trash2 size={14}/> Delete</button>}</></div></td>
         </tr>)}</tbody></table>{!filtered.length&&<p className="empty">No students found</p>}</div>
         <div className="dashboard-mobile-records">{pageItems.map(s=><div className="panel dashboard-mobile-record" key={s.id}>
@@ -777,6 +778,7 @@ export default function DashboardPortal() {
        {tab==="staff-leave"&&<StaffLeave actor={actor} requests={data.staffLeaveRequests||[]} balances={data.staffLeaveBalances||[]} staffUsers={data.staffUsers||[]} working={working} mutate={mutate}/>}
        {tab==="attendance"&&<>
         <div className="dashboard-toolbar"><h2 className="section-title">শ্রেণিভিত্তিক হাজিরা</h2><label className="field">তারিখ <Input type="date" value={date} onChange={changeDate}/></label></div>
+        {["principal","class_teacher"].includes(actor.role)&&<AttendanceReport students={students} request={request}/>}
         <div className="form-grid">
          <Field label="শ্রেণি নির্বাচন"><Select value={attendanceGrade} onChange={v=>{setAttendanceGrade(v);setAttendanceGroup("");setPage(1)}} choices={options(gradeChoices,"সকল শ্রেণি")}/></Field>
          {Number(attendanceGrade)>=9&&<Field label="বিভাগ নির্বাচন"><Select value={attendanceGroup} onChange={v=>{setAttendanceGroup(v);setPage(1)}} choices={options([["science","বিজ্ঞান"],["business","ব্যবসায় শিক্ষা"],["humanities","মানবিক"]],"সকল বিভাগ")}/></Field>}
@@ -964,7 +966,7 @@ export default function DashboardPortal() {
     </>}
    </section>
   </DashboardShell>
-  {promoting&&<StudentPromotion students={students} exams={exams} target={promoting} working={working} mutate={mutate} onClose={()=>setPromoting(null)}/>}
+  {promoting&&<StudentPromotion key={promoting.student?.id||"bulk"} students={students} exams={exams} target={promoting} working={working} mutate={mutate} onClose={()=>setPromoting(null)}/>}
   {demoting&&<StudentDemotion student={demoting} working={working} mutate={mutate} onClose={()=>setDemoting(null)}/>}
   {classSevenRanking&&<ClassSevenMeritRolls exams={exams} students={students} working={working} mutate={mutate} onClose={()=>setClassSevenRanking(false)}/>}
   {(creatingExam||editingExam)&&<ExamCreateModal key={editingExam?.id||"new"} actor={actor}
