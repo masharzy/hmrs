@@ -91,7 +91,7 @@ export async function POST(req) {
     if (!generated?.data) {
       return fail("AI ছবি তৈরি করেনি। একটু পরিষ্কার স্কেচ দিয়ে আবার চেষ্টা করুন", 422);
     }
-    const mimeType = /^image\\/(png|jpeg|webp)$/.test(generated.mime_type || "")
+    const mimeType = /^image\/(png|jpeg|webp)$/.test(generated.mime_type || "")
       ? generated.mime_type
       : "image/png";
     return json({ ok: true, mode, imageData: "data:" + mimeType + ";base64," + generated.data });
