@@ -15,6 +15,7 @@ import Marksheet from "./Marksheet";
 const CertificateManager=dynamic(()=>import("./CertificateManager"),{ssr:false});
 const SecurityCenter=dynamic(()=>import("./SecurityCenter"),{ssr:false});
 import DashboardShell, { DashboardSkeleton } from "./DashboardShell";
+const SmartClassroom=dynamic(()=>import("./SmartClassroom"),{ssr:false});
 import DashboardOverview from "./DashboardOverview";
 import DashboardStudentHome from "./DashboardStudentHome";
 const ExamManager=dynamic(()=>import("./ExamManager"),{ssr:false});
@@ -55,10 +56,10 @@ const statusNames={present:"Present",absent:"Absent",left_early:"Left Early"};
 const roles={
  student: [["overview","My Dashboard",LayoutDashboard],["records","Attendance & Dues",CalendarCheck2],["results","Results & Marksheet",GraduationCap],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
  guardian: [["overview","সন্তানের তথ্য",LayoutDashboard],["records","হাজিরা ও বকেয়া",CalendarCheck2],["results","ফলাফল ও মার্কশিট",GraduationCap],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
- teacher: [["overview","Overview",LayoutDashboard],["students","Student",Users],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির আবেদন ও হিসাব",CalendarDays],["marks","Input Results",FilePenLine],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
- class_teacher: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির আবেদন ও হিসাব",CalendarDays],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["finance","Class Accounts",Wallet],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
- assistant_principal: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির হিসাব",CalendarDays],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts & PIN Reset",ShieldCheck],["security","Login Security",LockKeyhole],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
- staff_manager: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির হিসাব",CalendarDays],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts & PIN Reset",ShieldCheck],["security","Login Security",LockKeyhole],["settings","Website Settings",Settings],["donors","দাতা সদস্য",UserPlus],["certificates","ছাড়পত্র ও প্রশংসাপত্র",FileText],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
+ teacher: [["overview","Overview",LayoutDashboard],["students","Student",Users],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির আবেদন ও হিসাব",CalendarDays],["marks","Input Results",FilePenLine],["profile","নিজের PIN পরিবর্তন",LockKeyhole["classroom","ক্লাসরুম",BookOpen],]],
+ class_teacher: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির আবেদন ও হিসাব",CalendarDays],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["finance","Class Accounts",Wallet],["profile","নিজের PIN পরিবর্তন",LockKeyhole["classroom","ক্লাসরুম",BookOpen],]],
+ assistant_principal: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির হিসাব",CalendarDays],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts & PIN Reset",ShieldCheck],["security","Login Security",LockKeyhole],["profile","নিজের PIN পরিবর্তন",LockKeyhole["classroom","ক্লাসরুম",BookOpen],]],
+ staff_manager: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির হিসাব",CalendarDays],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts & PIN Reset",ShieldCheck],["security","Login Security",LockKeyhole],["settings","Website Settings",Settings],["donors","দাতা সদস্য",UserPlus],["certificates","ছাড়পত্র ও প্রশংসাপত্র",FileText],["profile","নিজের PIN পরিবর্তন",LockKeyhole["classroom","ক্লাসরুম",BookOpen],]],
  principal: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির হিসাব",CalendarDays],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts",ShieldCheck],["security","Login Security",LockKeyhole],["settings","Website Settings",Settings],["donors","দাতা সদস্য",UserPlus],["certificates","ছাড়পত্র ও প্রশংসাপত্র",FileText],["profile","নিজের PIN পরিবর্তন",LockKeyhole]]
 };
 const Field=({label,children})=><label className="field">{label}{children}</label>;
@@ -634,7 +635,7 @@ export default function DashboardPortal() {
  if(busy)return <div className="hmrs-auth-loading" aria-busy="true" aria-label="Checking Account"><div className="hmrs-auth-icon"><School size={24}/></div><div className="hmrs-auth-lines"><span/><span/></div><div className="hmrs-auth-layout"><span/><span/><span/><span/></div></div>;
  if(!actor)return <main className="container py-16"><div className="panel p-8"><h1 className="section-title">Dashboard Unavailable</h1><p className="alert error">{error||"Account not found"}</p><Link className="btn primary mt-4" href="/login/student">Sign In Again</Link></div></main>;
  const options=(arr,place="Select")=>[["",place],...arr];
- const showPlaceholder=tab!=="security" && tab!=="profile" && !routeCache.current.has(routeKey(tab,date,examId));
+ const showPlaceholder=tab!=="security" && tab!=="profile" && tab!=="classroom" && !routeCache.current.has(routeKey(tab,date,examId));
  return <>
   <DashboardShell
    actor={actor}
@@ -678,6 +679,7 @@ export default function DashboardPortal() {
        </>}
       </>:
       <>
+        {tab==="classroom"&&<SmartClassroom/>}
         {tab==="overview"&&<>
          <DashboardOverview actor={actor} summary={summary} routes={roles[actor.role]||[]}/>
          {actor.role==="principal"&&<AttendanceReport students={students} request={request}/>}
@@ -784,7 +786,7 @@ export default function DashboardPortal() {
         {["principal","class_teacher"].includes(actor.role)&&<AttendanceReport students={students} request={request}/>}
         <div className="form-grid">
          <Field label="শ্রেণি নির্বাচন"><Select value={attendanceGrade} onChange={v=>{setAttendanceGrade(v);setAttendanceGroup("");setPage(1)}} choices={options(gradeChoices,"সকল শ্রেণি")}/></Field>
-         {Number(attendanceGrade)>=9&&<Field label="বিভাগ নির্বাচন"><Select value={attendanceGroup} onChange={v=>{setAttendanceGroup(v);setPage(1)}} choices={options([["science","বিজ্ঞান"],["business","ব্যবসায় শিক্ষা"],["humanities","মানবিক"]],"সকল বিভাগ")}/></Field>}
+         {Number(attendanceGrade)>=9&&<Field label="বিভাগ নির্বাচন"><Select value={attendanceGroup} onChange={v=>{setAttendanceGroup(v);setPage(1)}} choices={options([["science","বিজ্ঞান"],["business","ব্যবসায় শিক্ষা"],["humanities","মানবিক"["classroom","ক্লাসরুম",BookOpen],]],"সকল বিভাগ")}/></Field>}
         </div>
         <label className="field dashboard-search">শিক্ষার্থী খুঁজুন <Input value={query} onChange={v=>{setQuery(v);setPage(1)}} placeholder="Name, class or roll"/></label>
         <AttendanceWhatsAppBatch students={filtered.filter(s=>attendanceByStudent.get(s.id)?.status==="absent")} date={date}/>
