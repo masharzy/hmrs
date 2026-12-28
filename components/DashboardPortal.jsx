@@ -56,11 +56,11 @@ const statusNames={present:"Present",absent:"Absent",left_early:"Left Early"};
 const roles={
  student: [["overview","My Dashboard",LayoutDashboard],["records","Attendance & Dues",CalendarCheck2],["results","Results & Marksheet",GraduationCap],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
  guardian: [["overview","সন্তানের তথ্য",LayoutDashboard],["records","হাজিরা ও বকেয়া",CalendarCheck2],["results","ফলাফল ও মার্কশিট",GraduationCap],["profile","নিজের PIN পরিবর্তন",LockKeyhole]],
- teacher: [["overview","Overview",LayoutDashboard],["students","Student",Users],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির আবেদন ও হিসাব",CalendarDays],["marks","Input Results",FilePenLine],["profile","নিজের PIN পরিবর্তন",LockKeyhole],["classroom","ক্লাসরুম",BookOpen]],
- class_teacher: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির আবেদন ও হিসাব",CalendarDays],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["finance","Class Accounts",Wallet],["profile","নিজের PIN পরিবর্তন",LockKeyhole],["classroom","ক্লাসরুম",BookOpen]],
- assistant_principal: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির হিসাব",CalendarDays],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts & PIN Reset",ShieldCheck],["security","Login Security",LockKeyhole],["profile","নিজের PIN পরিবর্তন",LockKeyhole],["classroom","ক্লাসরুম",BookOpen]],
- staff_manager: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির হিসাব",CalendarDays],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts & PIN Reset",ShieldCheck],["security","Login Security",LockKeyhole],["settings","Website Settings",Settings],["donors","দাতা সদস্য",UserPlus],["certificates","ছাড়পত্র ও প্রশংসাপত্র",FileText],["profile","নিজের PIN পরিবর্তন",LockKeyhole],["classroom","ক্লাসরুম",BookOpen]],
- principal: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির হিসাব",CalendarDays],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts",ShieldCheck],["security","Login Security",LockKeyhole],["settings","Website Settings",Settings],["donors","দাতা সদস্য",UserPlus],["certificates","ছাড়পত্র ও প্রশংসাপত্র",FileText],["profile","নিজের PIN পরিবর্তন",LockKeyhole],["classroom","ক্লাসরুম",BookOpen]]
+ teacher: [["overview","Overview",LayoutDashboard],["students","Student",Users],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির আবেদন ও হিসাব",CalendarDays],["marks","Input Results",FilePenLine],["profile","নিজের PIN পরিবর্তন",LockKeyhole],["classroom","স্মার্ট ক্লাসরুম",BookOpen]],
+ class_teacher: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির আবেদন ও হিসাব",CalendarDays],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["finance","Class Accounts",Wallet],["profile","নিজের PIN পরিবর্তন",LockKeyhole],["classroom","স্মার্ট ক্লাসরুম",BookOpen]],
+ assistant_principal: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির হিসাব",CalendarDays],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts & PIN Reset",ShieldCheck],["security","Login Security",LockKeyhole],["profile","নিজের PIN পরিবর্তন",LockKeyhole],["classroom","স্মার্ট ক্লাসরুম",BookOpen]],
+ staff_manager: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির হিসাব",CalendarDays],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts & PIN Reset",ShieldCheck],["security","Login Security",LockKeyhole],["settings","Website Settings",Settings],["donors","দাতা সদস্য",UserPlus],["certificates","ছাড়পত্র ও প্রশংসাপত্র",FileText],["profile","নিজের PIN পরিবর্তন",LockKeyhole],["classroom","স্মার্ট ক্লাসরুম",BookOpen]],
+ principal: [["overview","Overview",LayoutDashboard],["students","Student",Users],["admissions","Admission Approvals",ClipboardCheck],["attendance","Attendance",CalendarCheck2],["staff-attendance","শিক্ষক হাজিরা",CalendarCheck2],["staff-leave","ছুটির হিসাব",CalendarDays],["exams","Results",GraduationCap],["marks","Input Results",FilePenLine],["finance","Finance",Wallet],["notices","Notices",Bell],["accounts","Staff Accounts",ShieldCheck],["security","Login Security",LockKeyhole],["settings","Website Settings",Settings],["donors","দাতা সদস্য",UserPlus],["certificates","ছাড়পত্র ও প্রশংসাপত্র",FileText],["profile","নিজের PIN পরিবর্তন",LockKeyhole],["classroom","স্মার্ট ক্লাসরুম",BookOpen]]
 };
 const Field=({label,children})=><label className="field">{label}{children}</label>;
 const Input=({value,onChange,placeholder="",type="text",min,step,required=true,...rest})=><input type={type==="number"?"text":type} inputMode={type==="number"?"decimal":undefined} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} min={min} step={step} required={required} {...rest}/>;
@@ -248,6 +248,8 @@ export default function DashboardPortal() {
  // version documents instead of students and marks.
  async function refresh(who=actor,chosenDate=date,chosenExam=examId,section=tab,force=false){
   if(!who)return;
+  // The classroom is a self-contained client-side teaching workspace; it must not request a server data section.
+  if(section==="classroom"){setLoadingSection(false);return;}
   const key=routeKey(section,chosenDate,chosenExam);
   if(section==="profile"||section==="security"){
    activeRouteRequest.current?.abort();
@@ -289,13 +291,14 @@ export default function DashboardPortal() {
     ++loadSequence.current;setActor(null);setProfile(null);setBusy(true);
     setData({students:[],admissions:[],attendance:[],exams:[],marks:[],ledger:[],notices:[],routines:[],users:[],staffAttendance:[],staffUsers:[],staffLeaveRequests:[],staffLeaveBalances:[],settings:{}});
    }
-   if(activeUid.current===user.uid&&routeCache.current.has(routeKey(tab,date,examId)))return;
+   const initialSection=tab==="classroom"?"overview":tab;
+   if(activeUid.current===user.uid&&routeCache.current.has(routeKey(initialSection,date,examId)))return;
    activeUid.current=user.uid;
    try{
-    const key=routeKey(tab,date,examId);
-    const cached=["profile","security"].includes(tab)?null:await cacheGet(user.uid+"|route|"+key);
+    const key=routeKey(initialSection,date,examId);
+    const cached=["profile","security"].includes(initialSection)?null:await cacheGet(user.uid+"|route|"+key);
     if(cached&&alive)applyRoute(cached);
-    const p=await request("dashboard.data",{params:"section="+encodeURIComponent(tab)+"&date="+encodeURIComponent(date)+"&examId="+encodeURIComponent(examId)+versionParam(cached)+sinceParam(cached)});
+    const p=await request("dashboard.data",{params:"section="+encodeURIComponent(initialSection)+"&date="+encodeURIComponent(date)+"&examId="+encodeURIComponent(examId)+versionParam(cached)+sinceParam(cached)});
     if(!alive||firebaseAuth().currentUser?.uid!==user.uid)return;
     const now=Date.now();
     const entry=p.notModified&&cached?{...cached,validatedAt:now,since:p.since||cached.since}:{profile:p.profile,data:p.data,versions:p.versions,since:p.since,fetchedAt:now,validatedAt:now};
