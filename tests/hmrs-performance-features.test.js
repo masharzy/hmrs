@@ -25,8 +25,8 @@ test("attendance caches by date while marks route stays mounted across exam sele
 
 test("native-history nav supports all direct dashboard routes including profile",()=>{
  assert.match(shell,/window\.history\.pushState/);
- assert.match(shell,/"results","profile"\]/);
- assert.match(read("app/dashboard/[section]/page.jsx"),/"results","profile"(,"certificates")?\]/);
+ assert.match(shell,/"results","profile"(,"classroom")?\]/);
+ assert.match(read("app/dashboard/[section]/page.jsx"),/"results","profile"(,"classroom")?(,"certificates")?\]/);
 });
 
 test("routine and notice save responses enable local cache updates",()=>{
