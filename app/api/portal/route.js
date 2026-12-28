@@ -289,7 +289,7 @@ async function handleGet(req) {
     if (resource === "attendance.report") {
       needRole(actor,["principal","class_teacher"]);
       const month=cleanText(u.searchParams.get("month"),7);
-      if(!/^\\d{4}-\\d{2}$/.test(month))return fail("সঠিক মাস নির্বাচন করুন");
+      if(!/^\d{4}-\d{2}$/.test(month))return fail("সঠিক মাস নির্বাচন করুন");
       const [year,mm]=month.split("-").map(Number);
       if(mm<1||mm>12)return fail("সঠিক মাস নির্বাচন করুন");
       const start=month+"-01";
