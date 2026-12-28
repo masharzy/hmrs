@@ -286,6 +286,17 @@ async function handleGet(req) {
       const snap=await store.collection("users").where("role","in",["teacher","class_teacher"]).limit(1000).get();
       return json({items:asDocs(snap)});
     }
+    if (resource === "attendance.report") {
+      needRole(actor,["principal","class_teacher"]);
+      const month=cleanText(u.searchParams.get("month"),7);
+      if(!/^\\d{4}-\\d{2}$/.test(month))return fail("সঠিক মাস নির্বাচন করুন");
+      const [year,mm]=month.split("-").map(Number);
+      if(mm<1||mm>12)return fail("সঠিক মাস নির্বাচন করুন");
+      const start=month+"-01";
+      const end=new Date(Date.UTC(year,mm,0)).toISOString().slice(0,10);
+      const snap=await store.collection("attendance").where("date",">=",start).where("date","<=",end).limit(12000).get();
+      return json({items:asDocs(snap).filter(record=>canViewGrade(actor,record.grade))});
+    }
     if (resource === "attendance") {
       const date = toAsciiDigits(u.searchParams.get("date"));
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return fail("সঠিক তারিখ দিন");
@@ -753,8 +764,9 @@ async function handlePost(req,ctx) {
       return json({ ok: true, settings: values });
     }
     if (action === "student.promote") {
-      needRole(actor,["principal","staff_manager"]);
+      needRole(actor,["principal","assistant_principal","staff_manager","class_teacher"]);
       const all = body.all === true;
+      if(all&&actor.role==="class_teacher")return fail("শ্রেণি শিক্ষক শুধু নিজের শ্রেণির শিক্ষার্থীকে পৃথকভাবে প্রমোট করতে পারবেন",403);
       const ids = Array.isArray(body.studentIds) ? [...new Set(body.studentIds.map(v => cleanText(v, 120)).filter(Boolean))].slice(0, 950) : [];
       if (!all && !ids.length) return fail("প্রমোশনের জন্য শিক্ষার্থী নির্বাচন করুন");
       const fromGrade = all ? parseBanglaNumber(body.grade) : null;
@@ -763,6 +775,7 @@ async function handlePost(req,ctx) {
       if (all && fromGrade >= 9 && !["science","business","humanities"].includes(fromGroup))
         return fail("নবম–দশম শ্রেণির জন্য বিভাগ নির্বাচন করুন");
       const groupFor9 = ["science","business","humanities"].includes(body.groupFor9) ? body.groupFor9 : "";
+      const targetGroup = ["science","business","humanities"].includes(body.targetGroup) ? body.targetGroup : "";
       const snap = await store.collection("students").limit(950).get();
       const everyone = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => !x.deleting);
       const wanted = new Set(ids);
@@ -771,6 +784,8 @@ async function handlePost(req,ctx) {
       const chosen = everyone.filter(x => all
         ? Number(x.grade) === fromGrade && (fromGrade < 9 || String(x.group||"") === fromGroup)
         : wanted.has(x.id)).filter(x => Number(x.grade) !== 9 || String(x.session || "2026") === "2026");
+      if(actor.role==="class_teacher"&&chosen.some(x=>!canManageHomeroom(actor,x.grade)))
+        return fail("শুধু নিজের শ্রেণির শিক্ষার্থীকে প্রমোট করার অনুমতি আছে",403);
       if ((all && fromGrade === 9 || !all && chosen.some(x => Number(x.grade) === 9)) &&
           chosen.some(x => Number(x.grade) === 9 && String(x.session || "2026") !== "2026"))
         return fail("শুধু ২০২৬ শিক্ষাবর্ষের নবম শ্রেণির শিক্ষার্থীদের ২০২৭ সালের দশম শ্রেণিতে প্রমোট করা যাবে");
@@ -833,7 +848,7 @@ async function handlePost(req,ctx) {
         const grade = Number(st.grade);
         if (grade >= 10) { boardPlans.push(st); continue; }
         const nextGrade = grade + 1;
-        const group = nextGrade >= 9 ? (st.group || groupFor9) : "";
+        const group = nextGrade >= 9 ? (!all && targetGroup ? targetGroup : (st.group || groupFor9)) : "";
         if (nextGrade >= 9 && !group) { skipped.push({ id: st.id, name: st.name, reason: "বিভাগ নেই" }); continue; }
         const patch = { grade: nextGrade, group: nextGrade >= 9 ? group : "", session: "2027" };
         if (nextGrade >= 9) {
