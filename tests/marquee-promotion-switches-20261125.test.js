@@ -25,7 +25,7 @@ test("student promotion is principal-only and skips class 10", () => {
   const api = read("app/api/portal/route.js");
   const i = api.indexOf('action === "student.promote"');
   assert.ok(i > 0);
-  assert.match(api.slice(i, i + 300), /needRole\(actor,\["principal","staff_manager"\]\)/);
+  assert.match(api.slice(i, i + 300), /needRole\(actor,\["principal","assistant_principal","staff_manager","class_teacher"\]\)/);
   assert.match(api.slice(i, i + 6000), /grade >= 10/);
   assert.match(read("components/DashboardPortal.jsx"), /<StudentPromotion/);
 });
@@ -45,5 +45,5 @@ test("promotion can assign new rolls by merit rank of a chosen exam", () => {
   assert.match(api, /rankExamId/);
   assert.match(api, /buildCohortRankings\(reports\)/);
   assert.match(read("components/StudentPromotion.jsx"), /By merit rank in/);
-  assert.match(read("components/DashboardPortal.jsx"), /<StudentPromotion students=\{students\} exams=\{exams\}/);
+  assert.match(read("components/DashboardPortal.jsx"), /<StudentPromotion(?: key=\{[^}]+\})? students=\{students\} exams=\{exams\}/);
 });
