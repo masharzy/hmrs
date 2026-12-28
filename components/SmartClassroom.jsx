@@ -29,6 +29,19 @@ function fitShape(points){
  if(vertices.length<3||vertices.length>6)return null;
  const area=Math.abs(vertices.reduce((s,p,i)=>{const q=vertices[(i+1)%vertices.length];return s+p.x*q.y-q.x*p.y},0))/2;
  if(area<diag*diag*.035)return null;
+ if(vertices.length===4){
+  const [p0,p1,p2,p3]=vertices,mid={x:(p0.x+p1.x+p2.x+p3.x)/4,y:(p0.y+p1.y+p2.y+p3.y)/4};
+  const u={x:((p1.x-p0.x)+(p2.x-p3.x))/2,y:((p1.y-p0.y)+(p2.y-p3.y))/2};
+  const v={x:((p3.x-p0.x)+(p2.x-p1.x))/2,y:((p3.y-p0.y)+(p2.y-p1.y))/2};
+  const lu=Math.hypot(u.x,u.y),lv=Math.hypot(v.x,v.y),cos=Math.abs((u.x*v.x+u.y*v.y)/(lu*lv||1));
+  if(cos<.28){
+   const square=Math.max(lu,lv)/Math.max(1,Math.min(lu,lv))<1.2;
+   const side=square?(lu+lv)/2:lu;
+   const ux={x:u.x/(lu||1)*side,y:u.y/(lu||1)*side},vy={x:v.x/(lv||1)*(square?side:lv),y:v.y/(lv||1)*(square?side:lv)};
+   return {type:"polygon",points:[{x:mid.x-ux.x/2-vy.x/2,y:mid.y-ux.y/2-vy.y/2},{x:mid.x+ux.x/2-vy.x/2,y:mid.y+ux.y/2-vy.y/2},{x:mid.x+ux.x/2+vy.x/2,y:mid.y+ux.y/2+vy.y/2},{x:mid.x-ux.x/2+vy.x/2,y:mid.y-ux.y/2+vy.y/2}]};
+  }
+  return {type:"polygon",points:[{x:mid.x-u.x/2-v.x/2,y:mid.y-u.y/2-v.y/2},{x:mid.x+u.x/2-v.x/2,y:mid.y+u.y/2-v.y/2},{x:mid.x+u.x/2+v.x/2,y:mid.y+u.y/2+v.y/2},{x:mid.x-u.x/2+v.x/2,y:mid.y-u.y/2+v.y/2}]};
+ }
  return {type:"polygon",points:vertices};
 }
 export default function SmartClassroom(){
