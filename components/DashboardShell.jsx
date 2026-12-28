@@ -20,7 +20,8 @@ const descriptions={
  settings:"Home page and school information",
  records:"Your attendance and outstanding dues",
  results:"Exam results and marksheets",
- profile:"Your PIN and account security"
+ profile:"Your PIN and account security",
+ classroom:"Digital teaching whiteboard and learning tools"
 };
 const workRoutes=new Set(["overview","students","admissions","attendance","staff-attendance","staff-leave","exams","marks","records","results"]);
 const navGroups=(items)=>[
