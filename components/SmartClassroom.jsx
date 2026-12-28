@@ -27,7 +27,9 @@ export default function SmartClassroom(){
   list.forEach(s=>{ctx.save();ctx.strokeStyle=s.color;ctx.lineWidth=s.size;ctx.lineCap="round";ctx.lineJoin="round";
    if(s.type==="text"){ctx.fillStyle=s.color;ctx.font="24px Arial";ctx.fillText(s.text,s.x,s.y)}
    else if(s.type==="ellipse"){ctx.beginPath();ctx.ellipse(s.x+s.w/2,s.y+s.h/2,s.w/2,s.h/2,0,0,Math.PI*2);ctx.stroke()}
-   else if(s.type==="triangle"){ctx.beginPath();ctx.moveTo(s.x+s.w/2,s.y);ctx.lineTo(s.x+s.w,s.y+s.h);ctx.lineTo(s.x,s.y+s.h);ctx.closePath();ctx.stroke()}\n   else if(s.type==="square")ctx.strokeRect(s.x,s.y,s.w,s.h);\n   else if(s.type==="line"){ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x+s.w,s.y+s.h);ctx.stroke()}
+   else if(s.type==="triangle"){ctx.beginPath();ctx.moveTo(s.x+s.w/2,s.y);ctx.lineTo(s.x+s.w,s.y+s.h);ctx.lineTo(s.x,s.y+s.h);ctx.closePath();ctx.stroke()}
+   else if(s.type==="square")ctx.strokeRect(s.x,s.y,s.w,s.h);
+   else if(s.type==="line"){ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x+s.w,s.y+s.h);ctx.stroke()}
    else if(s.type==="line"){ctx.beginPath();ctx.moveTo(s.points[0].x,s.points[0].y);ctx.lineTo(s.points.at(-1).x,s.points.at(-1).y);ctx.stroke()}
    else if(s.points?.length){ctx.beginPath();ctx.moveTo(s.points[0].x,s.points[0].y);s.points.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.stroke()}
    ctx.restore();
@@ -40,7 +42,8 @@ export default function SmartClassroom(){
  const end=()=>setStrokes(v=>{if(!v.length)return v;const last=v[v.length-1];if(last.type!=="pen")return v;const shape=fitShape(last.points);if(!shape)return v;const next=[...v.slice(0,-1),{...shape,color:last.color,size:last.size}];return next});
  const addText=()=>{if(!text.trim())return;setStrokes(v=>[...v,{type:"text",text:text.trim(),x:35,y:55+v.filter(s=>s.type==="text").length*34,color,size}]);setText("")};
  const addFormula=f=>setStrokes(v=>[...v,{type:"text",text:f,x:35,y:55+v.filter(s=>s.type==="text").length*34,color,size}]);
- const addShape=type=>{const c=canvasRef.current;if(!c)return;const x=c.clientWidth/2-65,y=c.clientHeight/2-65;setStrokes(v=>[...v,{type,x,y,w:130,h:130,color,size}])};\n const speak=t=>{if(typeof window==="undefined"||!("speechSynthesis"in window)){setNotice("এই ব্রাউজারে কণ্ঠে পড়ার সুবিধা নেই।");return}window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="en-US";window.speechSynthesis.speak(u)};
+ const addShape=type=>{const c=canvasRef.current;if(!c)return;const x=c.clientWidth/2-65,y=c.clientHeight/2-65;setStrokes(v=>[...v,{type,x,y,w:130,h:130,color,size}])};
+ const speak=t=>{if(typeof window==="undefined"||!("speechSynthesis"in window)){setNotice("এই ব্রাউজারে কণ্ঠে পড়ার সুবিধা নেই।");return}window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="en-US";window.speechSynthesis.speak(u)};
  const lookup=()=>{const w=phonetic.trim().toLowerCase();setNotice(ipa[w]?"IPA: /"+ipa[w]+"/":"এই শব্দের IPA এখনো স্থানীয় তালিকায় নেই। Speak বাটনে উচ্চারণ শোনা যাবে।")};
  const undo=()=>{if(!strokes.length)return;setRedo(v=>[...v,strokes.at(-1)]);setStrokes(v=>v.slice(0,-1))};
  const redoOne=()=>{if(!redo.length)return;setStrokes(v=>[...v,redo.at(-1)]);setRedo(v=>v.slice(0,-1))};
