@@ -15,12 +15,10 @@ function readImageData(value) {
   return { mimeType: match[1], base64: match[2] };
 }
 
-function textFromInteraction(data) {
-  if (typeof data?.output_text === "string" && data.output_text.trim()) return data.output_text.trim();
-  const steps = Array.isArray(data?.steps) ? data.steps : [];
-  return steps.flatMap(step => Array.isArray(step?.content) ? step.content : [])
-    .filter(part => part?.type === "text" && typeof part.text === "string")
-    .map(part => part.text).join("\n").trim();
+function responseParts(data) {
+  const candidates = Array.isArray(data?.candidates) ? data.candidates : [];
+  const content = candidates[0]?.content;
+  return Array.isArray(content?.parts) ? content.parts : [];
 }
 
 export async function POST(req) {
@@ -29,9 +27,8 @@ export async function POST(req) {
     const actor = await actorFrom(req);
     needRole(actor, STAFF_ROLES);
 
-    if (!process.env.GEMINI_API_KEY?.trim()) {
-      return fail("Vercel Environment Variables-এ GEMINI_API_KEY সেট করা হয়নি", 503);
-    }
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    if (!apiKey) return fail("Vercel Environment Variables-এ GEMINI_API_KEY সেট করা হয়নি", 503);
     if (Number(req.headers.get("content-length") || 0) > 2_900_000) {
       return fail("বোর্ডের ছবিটি ২ MB-এর মধ্যে রাখুন", 413);
     }
@@ -44,32 +41,37 @@ export async function POST(req) {
 
     const model = mode === "recognize"
       ? (process.env.GEMINI_TEXT_MODEL || "gemini-3.8-flash")
-      : (process.env.GEMINI_IMAGE_MODEL || "gemini-nano-banana-3");
+      : (process.env.GEMINI_IMAGE_MODEL || "gemini-nano-banana-2.1");
     const prompt = mode === "recognize"
       ? "Read the handwritten content in this classroom whiteboard image. Transcribe Bengali and English exactly as written, preserving line breaks, spelling, mathematical symbols and the original language. Do not translate, explain, summarize or invent missing characters. If a character is genuinely unclear, mark it as [অস্পষ্ট]. Return only the transcription."
-      : "Carefully interpret this teacher's classroom whiteboard sketch. Create a clean, polished educational illustration based on the sketch. Preserve the intended objects, relationships, labels and overall meaning; do not add unrelated decoration or new objects. Use clear simple lines, a white background and classroom-friendly visual style. If the sketch contains a house, tree, flower or diagram, refine that same subject rather than changing it. Return the edited image.";
+      : "Edit the provided classroom whiteboard sketch into a clean, polished educational illustration. Preserve the same subject, intended objects, labels, relationships and overall meaning. Do not add unrelated decoration or new objects. Use clear simple lines, a plain white background and a classroom-friendly visual style. Refine the exact sketch rather than replacing it with a different idea.";
 
-    const upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-      method: "POST",
-      headers: {
-        "x-goog-api-key": process.env.GEMINI_API_KEY,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        store: false,
-        input: [{
-          type: "user_input",
-          content: [
-            { type: "text", text: prompt },
-            { type: "image", data: image.base64, mime_type: image.mimeType }
-          ]
-        }],
-        ...(mode === "refine" ? { response_format: [{ type: "image", mime_type: "image/png", image_size: "1K", aspect_ratio: "4:3" }] } : {})
-      }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(60000)
-    });
+    const generationConfig = mode === "refine"
+      ? { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "4:3", imageSize: "1K" } }
+      : { responseModalities: ["TEXT"] };
+
+    const upstream = await fetch(
+      "https://generativelanguage.googleapis.com/v1/models/" + encodeURIComponent(model) + ":generateContent",
+      {
+        method: "POST",
+        headers: {
+          "x-goog-api-key": apiKey,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          contents: [{
+            role: "user",
+            parts: [
+              { inline_data: { mime_type: image.mimeType, data: image.base64 } },
+              { text: prompt }
+            ]
+          }],
+          generationConfig
+        }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(60000)
+      }
+    );
 
     const result = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
@@ -79,22 +81,19 @@ export async function POST(req) {
         : "Google AI থেকে ফলাফল পাওয়া যায়নি। API key, model access ও quota পরীক্ষা করুন", 502);
     }
 
+    const parts = responseParts(result);
     if (mode === "recognize") {
-      const text = textFromInteraction(result);
+      const text = parts.filter(part => typeof part?.text === "string")
+        .map(part => part.text).join("\n").trim();
       if (!text) return fail("AI কোনো লেখা শনাক্ত করতে পারেনি। বোর্ডের লেখা একটু বড় করে আবার চেষ্টা করুন", 422);
       return json({ ok: true, mode, text });
     }
 
-    const generated = result?.output_image || (Array.isArray(result?.steps)
-      ? result.steps.flatMap(step => Array.isArray(step?.content) ? step.content : []).find(part => part?.type === "image" && part.data)
-      : null);
-    if (!generated?.data) {
-      return fail("AI ছবি তৈরি করেনি। একটু পরিষ্কার স্কেচ দিয়ে আবার চেষ্টা করুন", 422);
-    }
-    const mimeType = /^image\/(png|jpeg|webp)$/.test(generated.mime_type || "")
-      ? generated.mime_type
-      : "image/png";
-    return json({ ok: true, mode, imageData: "data:" + mimeType + ";base64," + generated.data });
+    const generated = parts.find(part => part?.inlineData?.data || part?.inline_data?.data);
+    const data = generated?.inlineData?.data || generated?.inline_data?.data;
+    if (!data) return fail("AI ছবি তৈরি করেনি। একটু পরিষ্কার স্কেচ দিয়ে আবার চেষ্টা করুন", 422);
+    const mimeType = generated?.inlineData?.mimeType || generated?.inline_data?.mime_type || "image/png";
+    return json({ ok: true, mode, imageData: "data:" + mimeType + ";base64," + data });
   } catch (error) {
     return handleError(error);
   }
