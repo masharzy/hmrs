@@ -63,6 +63,30 @@ export default function SmartClassroom(){
    else if(s.points?.length){ctx.beginPath();ctx.moveTo(s.points[0].x,s.points[0].y);s.points.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.stroke()}
    ctx.restore();
   });
+  if(preview?.start&&preview?.end){
+   const a=preview.start,b=preview.end,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),angle=Math.atan2(dy,dx);
+   ctx.save();ctx.lineCap="round";ctx.lineJoin="round";
+   if(preview.type==="ruler"){
+    const nx=len?(-dy/len):0,ny=len?(dx/len):1,half=19;
+    ctx.fillStyle="rgba(241,196,92,.24)";ctx.strokeStyle="#b58a37";ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.moveTo(a.x+nx*half,a.y+ny*half);ctx.lineTo(b.x+nx*half,b.y+ny*half);ctx.lineTo(b.x-nx*half,b.y-ny*half);ctx.lineTo(a.x-nx*half,a.y-ny*half);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.strokeStyle="#8b6a2b";ctx.lineWidth=1;
+    for(let i=0;i<=Math.floor(len/8);i++){const t=Math.min(1,i*8/(len||1)),x=a.x+dx*t,y=a.y+dy*t,major=i%5===0,minor=major?13:7;ctx.beginPath();ctx.moveTo(x+nx*half,y+ny*half);ctx.lineTo(x+nx*(half-minor),y+ny*(half-minor));ctx.stroke();if(major&&len>65){ctx.save();ctx.translate(x-nx*5,y-ny*5);ctx.rotate(angle);ctx.fillStyle="#795d2b";ctx.font="8px sans-serif";ctx.fillText(String(i/5),0,0);ctx.restore()}}
+    ctx.strokeStyle="#245d9c";ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+   }else{
+    const r=len,endAngle=Math.atan2(dy,dx);
+    ctx.strokeStyle="#16806f";ctx.lineWidth=1.7;ctx.setLineDash([6,4]);ctx.beginPath();
+    if(preview.type==="compass")ctx.arc(a.x,a.y,r,0,Math.PI*2);
+    else {let end=endAngle<0?endAngle+Math.PI*2:endAngle;ctx.arc(a.x,a.y,r,0,end)}
+    ctx.stroke();ctx.setLineDash([]);
+    const ex=a.x+Math.cos(endAngle)*r,ey=a.y+Math.sin(endAngle)*r;
+    ctx.strokeStyle="#65727b";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(a.x+Math.cos(endAngle)*r*.48-9,a.y+Math.sin(endAngle)*r*.48-9);ctx.lineTo(ex,ey);ctx.stroke();
+    ctx.fillStyle="#253f52";ctx.beginPath();ctx.arc(a.x,a.y,4,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#d18a37";ctx.beginPath();ctx.arc(ex,ey,3.5,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle="#53636d";ctx.lineWidth=1;ctx.beginPath();ctx.arc(a.x,a.y,7,0,Math.PI*2);ctx.stroke();
+   }
+   ctx.restore();
+  }
  };
  useEffect(()=>{const c=canvasRef.current;if(!c)return;const resize=()=>{const old=strokes;c.width=c.clientWidth*devicePixelRatio;c.height=c.clientHeight*devicePixelRatio;const ctx=c.getContext("2d");ctx.scale(devicePixelRatio,devicePixelRatio);draw(ctx,old,draft)};resize();const ro=new ResizeObserver(resize);ro.observe(c);return()=>ro.disconnect()},[strokes,draft]);
  useEffect(()=>{if(!timerRunning)return;const id=window.setInterval(()=>setSeconds(v=>{if(v<=1){window.clearInterval(id);setTimerRunning(false);setNotice("নির্ধারিত সময় শেষ হয়েছে।");return 0}return v-1}),1000);return()=>window.clearInterval(id)},[timerRunning]);
