@@ -66,7 +66,7 @@ export default function SmartClassroom(){
   if(preview?.start&&preview?.end){
    const a=preview.start,b=preview.end,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),angle=Math.atan2(dy,dx);
    ctx.save();ctx.lineCap="round";ctx.lineJoin="round";
-   if(preview.type==="angle"){const a=Math.atan2(dy,dx);ctx.strokeStyle="#176b9a";ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(a.x+85,a.y);ctx.moveTo(a.x,a.y);ctx.lineTo(a.x+85*Math.cos(a),a.y+85*Math.sin(a));ctx.stroke();ctx.beginPath();ctx.arc(a.x,a.y,27,Math.min(0,a),Math.max(0,a));ctx.stroke();ctx.fillStyle="#176b9a";ctx.font="13px sans-serif";ctx.fillText(Math.round(Math.abs(a)*180/Math.PI)+"°",a.x+35,a.y-8)}\n   else if(preview.type==="ruler"){
+   if(preview.type==="angle"){const angleValue=Math.atan2(dy,dx),center=preview.start;ctx.strokeStyle="#176b9a";ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(center.x,center.y);ctx.lineTo(center.x+85,center.y);ctx.moveTo(center.x,center.y);ctx.lineTo(center.x+85*Math.cos(angleValue),center.y+85*Math.sin(angleValue));ctx.stroke();ctx.beginPath();ctx.arc(center.x,center.y,27,Math.min(0,angleValue),Math.max(0,angleValue));ctx.stroke();ctx.fillStyle="#176b9a";ctx.font="13px sans-serif";ctx.fillText(Math.round(Math.abs(angleValue)*180/Math.PI)+"°",center.x+35,center.y-8)}\n   else if(preview.type==="ruler"){
     const nx=len?(-dy/len):0,ny=len?(dx/len):1,half=19;
     ctx.fillStyle="rgba(241,196,92,.24)";ctx.strokeStyle="#b58a37";ctx.lineWidth=1.2;
     ctx.beginPath();ctx.moveTo(a.x+nx*half,a.y+ny*half);ctx.lineTo(b.x+nx*half,b.y+ny*half);ctx.lineTo(b.x-nx*half,b.y-ny*half);ctx.lineTo(a.x-nx*half,a.y-ny*half);ctx.closePath();ctx.fill();ctx.stroke();
