@@ -21,7 +21,7 @@ function evaluateScientificExpression(source, degrees){
  const add=()=>{let a=mul();while(peek()==="+"||peek()==="-"){const op=take(),b=mul();a=op==="+"?a+b:a-b}return a};
  if(!tokens.length)throw new Error("হিসাব লিখুন");const result=add();if(i!==tokens.length)throw new Error("প্রকাশটি সঠিক নয়");if(!Number.isFinite(result))throw new Error("এই হিসাবের বাস্তব ফল পাওয়া যায়নি");return Number(result.toPrecision(12));
 }
-\nconst ipa={hello:"həˈloʊ",school:"skuːl",teacher:"ˈtiːtʃər",student:"ˈstuːdənt", mathematics:"ˌmæθəˈmætɪks", book:"bʊk", apple:"ˈæpəl", beautiful:"ˈbjuːtɪfəl", english:"ˈɪŋɡlɪʃ", water:"ˈwɔːtər", good:"ɡʊd", morning:"ˈmɔːrnɪŋ"};
+const ipa={hello:"həˈloʊ",school:"skuːl",teacher:"ˈtiːtʃər",student:"ˈstuːdənt", mathematics:"ˌmæθəˈmætɪks", book:"bʊk", apple:"ˈæpəl", beautiful:"ˈbjuːtɪfəl", english:"ˈɪŋɡlɪʃ", water:"ˈwɔːtər", good:"ɡʊd", morning:"ˈmɔːrnɪŋ"};
 function simplifyStroke(points, epsilon){
  const distanceToSegment=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y;if(!dx&&!dy)return Math.hypot(p.x-a.x,p.y-a.y);const t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy)));return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy))};
  if(points.length<=2)return points;
