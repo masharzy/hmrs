@@ -34,8 +34,6 @@ function drawCompassInstrument(ctx,cx,cy,r,angle,inkColor,size){
  const nx=-Math.sin(angle),ny=Math.cos(angle),hinge={x:cx+Math.cos(angle)*r*.43+nx*r*.13,y:cy+Math.sin(angle)*r*.43+ny*r*.13};
  const metal="#647783",light="#dce5e9",dark="#344b58";
  ctx.save();ctx.lineCap="round";ctx.lineJoin="round";
- // Circular pencil trace
- ctx.strokeStyle=inkColor;ctx.lineWidth=Math.max(1.2,size);ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
  // Needle leg: steel shaft, ferrule and sharp point
  ctx.strokeStyle=dark;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(hinge.x,hinge.y);ctx.lineTo(cx+nx*2,cy+ny*2);ctx.stroke();
  ctx.strokeStyle=light;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hinge.x,hinge.y);ctx.lineTo(cx+nx*2,cy+ny*2);ctx.stroke();
@@ -91,8 +89,8 @@ export default function SmartClassroom(){
    if(s.type==="text"){ctx.fillStyle=s.color;ctx.font='24px "Noto Sans Bengali","Nirmala UI",sans-serif';ctx.fillText(s.text,s.x,s.y)}
    else if(s.type==="image"){let img=imageCache.get(s.src);if(!img){img=new Image();imageCache.set(s.src,img);img.onload=()=>{const canvas=canvasRef.current;if(canvas){const context=canvas.getContext("2d");draw(context,list)}};img.src=s.src}else if(img.complete)ctx.drawImage(img,s.x,s.y,s.w,s.h)}
    else if(s.type==="ellipse"){ctx.beginPath();ctx.ellipse(s.x+s.w/2,s.y+s.h/2,s.w/2,s.h/2,0,0,Math.PI*2);ctx.stroke()}
-   else if(s.type==="compass-circle"){drawCompassInstrument(ctx,s.cx,s.cy,s.r,s.angle??0,s.color,s.size)}
-   else if(s.type==="compass-arc"){ctx.beginPath();ctx.arc(s.cx,s.cy,s.r,s.start,s.end,!!s.anticlockwise);ctx.stroke();drawCompassInstrument(ctx,s.cx,s.cy,s.r,s.end,s.color,s.size)}
+   else if(s.type==="compass-circle"){ctx.beginPath();ctx.arc(s.cx,s.cy,s.r,0,Math.PI*2);ctx.stroke()}
+   else if(s.type==="compass-arc"){ctx.beginPath();ctx.arc(s.cx,s.cy,s.r,s.start,s.end,!!s.anticlockwise);ctx.stroke()}
    else if(s.type==="triangle"){ctx.beginPath();ctx.moveTo(s.x+s.w/2,s.y);ctx.lineTo(s.x+s.w,s.y+s.h);ctx.lineTo(s.x,s.y+s.h);ctx.closePath();ctx.stroke()}
    else if(s.type==="square")ctx.strokeRect(s.x,s.y,s.w,s.h);
    else if(s.type==="line"){ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x+s.w,s.y+s.h);ctx.stroke()}
@@ -136,7 +134,7 @@ export default function SmartClassroom(){
   setStrokes(v=>[...v,{type:tool==="eraser"?"eraser":"pen",color:tool==="eraser"?"#ffffff":color,size:tool==="eraser"?size*5:size,points:[p]}]);
  };
  const move=e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))return;const p=point(e);
-  if(draft?.type==="arc-rotate"){const angle=Math.atan2(p.y-draft.cy,p.x-draft.cx);setDraft(v=>{if(!v||v.type!=="arc-rotate")return v;let delta=angle-v.lastAngle;if(delta>Math.PI)delta-=Math.PI*2;if(delta< -Math.PI)delta+=Math.PI*2;return {...v,lastAngle:angle,sweep:v.sweep+delta}});return}
+  if(draft?.type==="arc-rotate"){const angle=Math.atan2(p.y-draft.cy,p.x-draft.cx);setDraft(v=>{if(!v||v.type!=="arc-rotate")return v;let delta=angle-v.lastAngle;if(delta>Math.PI)delta-=Math.PI*2;if(delta< -Math.PI)delta+=Math.PI*2;return {...v,lastAngle:angle,sweep:Math.max(-Math.PI*1.995,Math.min(Math.PI*1.995,v.sweep+delta))}});return}
   if(draft){setDraft(v=>v?{...v,end:p}:v);return}
   setStrokes(v=>{if(!v.length)return v;const n=[...v],last={...n[n.length-1],points:[...n[n.length-1].points,p]};n[n.length-1]=last;return n});
  };
