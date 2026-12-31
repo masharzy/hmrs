@@ -29,6 +29,30 @@ function simplifyStroke(points, epsilon){
  if(max>epsilon){const left=simplifyStroke(points.slice(0,index+1),epsilon),right=simplifyStroke(points.slice(index),epsilon);return [...left.slice(0,-1),...right]}
  return [points[0],points.at(-1)];
 }
+function drawCompassInstrument(ctx,cx,cy,r,angle,inkColor,size){
+ const ex=cx+Math.cos(angle)*r,ey=cy+Math.sin(angle)*r;
+ const nx=-Math.sin(angle),ny=Math.cos(angle),hinge={x:cx+Math.cos(angle)*r*.43+nx*r*.13,y:cy+Math.sin(angle)*r*.43+ny*r*.13};
+ const metal="#647783",light="#dce5e9",dark="#344b58";
+ ctx.save();ctx.lineCap="round";ctx.lineJoin="round";
+ // Circular pencil trace
+ ctx.strokeStyle=inkColor;ctx.lineWidth=Math.max(1.2,size);ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
+ // Needle leg: steel shaft, ferrule and sharp point
+ ctx.strokeStyle=dark;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(hinge.x,hinge.y);ctx.lineTo(cx+nx*2,cy+ny*2);ctx.stroke();
+ ctx.strokeStyle=light;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hinge.x,hinge.y);ctx.lineTo(cx+nx*2,cy+ny*2);ctx.stroke();
+ ctx.fillStyle=dark;ctx.beginPath();ctx.moveTo(cx+nx*2,cy+ny*2);ctx.lineTo(cx-nx*3,cy-ny*3);ctx.lineTo(cx+Math.cos(angle+Math.PI/2)*1,cy+Math.sin(angle+Math.PI/2)*1);ctx.closePath();ctx.fill();
+ // Pencil leg with brass ferrule and visible wooden pencil
+ ctx.strokeStyle=metal;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(hinge.x,hinge.y);ctx.lineTo(ex,ey);ctx.stroke();
+ ctx.strokeStyle="#e9c36a";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(hinge.x+nx*1.5,hinge.y+ny*1.5);ctx.lineTo(ex-nx*2,ey-ny*2);ctx.stroke();
+ const px=ex-Math.cos(angle)*8,py=ey-Math.sin(angle)*8;
+ ctx.strokeStyle="#c98a43";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(ex,ey);ctx.stroke();
+ ctx.strokeStyle="#303b40";ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(ex-Math.cos(angle)*3,ey-Math.sin(angle)*3);ctx.lineTo(ex,ey);ctx.stroke();
+ // Riveted hinge, adjustment wheel and small highlights
+ ctx.strokeStyle=dark;ctx.lineWidth=2;ctx.beginPath();ctx.arc(hinge.x,hinge.y,8,0,Math.PI*2);ctx.stroke();
+ ctx.fillStyle="#d5b15e";ctx.beginPath();ctx.arc(hinge.x,hinge.y,5,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle="#fff0bd";ctx.beginPath();ctx.arc(hinge.x-1.5,hinge.y-1.5,1.6,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle=light;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(hinge.x+nx*10,hinge.y+ny*10);ctx.lineTo(hinge.x+nx*16,hinge.y+ny*16);ctx.stroke();
+ ctx.restore();
+}
 function fitShape(points){
  if(points.length<12)return null;
  const xs=points.map(p=>p.x),ys=points.map(p=>p.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),w=maxX-minX,h=maxY-minY,diag=Math.hypot(w,h);
@@ -67,8 +91,8 @@ export default function SmartClassroom(){
    if(s.type==="text"){ctx.fillStyle=s.color;ctx.font='24px "Noto Sans Bengali","Nirmala UI",sans-serif';ctx.fillText(s.text,s.x,s.y)}
    else if(s.type==="image"){let img=imageCache.get(s.src);if(!img){img=new Image();imageCache.set(s.src,img);img.onload=()=>{const canvas=canvasRef.current;if(canvas){const context=canvas.getContext("2d");draw(context,list)}};img.src=s.src}else if(img.complete)ctx.drawImage(img,s.x,s.y,s.w,s.h)}
    else if(s.type==="ellipse"){ctx.beginPath();ctx.ellipse(s.x+s.w/2,s.y+s.h/2,s.w/2,s.h/2,0,0,Math.PI*2);ctx.stroke()}
-   else if(s.type==="compass-circle"){ctx.beginPath();ctx.arc(s.cx,s.cy,s.r,0,Math.PI*2);ctx.stroke()}
-   else if(s.type==="compass-arc"){ctx.beginPath();ctx.arc(s.cx,s.cy,s.r,s.start,s.end);ctx.stroke()}
+   else if(s.type==="compass-circle"){drawCompassInstrument(ctx,s.cx,s.cy,s.r,s.angle??0,s.color,s.size)}
+   else if(s.type==="compass-arc"){ctx.beginPath();ctx.arc(s.cx,s.cy,s.r,s.start,s.end);ctx.stroke();drawCompassInstrument(ctx,s.cx,s.cy,s.r,s.end,s.color,s.size)}
    else if(s.type==="triangle"){ctx.beginPath();ctx.moveTo(s.x+s.w/2,s.y);ctx.lineTo(s.x+s.w,s.y+s.h);ctx.lineTo(s.x,s.y+s.h);ctx.closePath();ctx.stroke()}
    else if(s.type==="square")ctx.strokeRect(s.x,s.y,s.w,s.h);
    else if(s.type==="line"){ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x+s.w,s.y+s.h);ctx.stroke()}
@@ -90,16 +114,14 @@ export default function SmartClassroom(){
     for(let i=0;i<=Math.floor(len/8);i++){const t=Math.min(1,i*8/(len||1)),x=a.x+dx*t,y=a.y+dy*t,major=i%5===0,minor=major?13:7;ctx.beginPath();ctx.moveTo(x+nx*half,y+ny*half);ctx.lineTo(x+nx*(half-minor),y+ny*(half-minor));ctx.stroke();if(major&&len>65){ctx.save();ctx.translate(x-nx*5,y-ny*5);ctx.rotate(angle);ctx.fillStyle="#795d2b";ctx.font="8px sans-serif";ctx.fillText(String(i/5),0,0);ctx.restore()}}
     ctx.strokeStyle="#245d9c";ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
    }else{
-    const r=len,endAngle=Math.atan2(dy,dx);
-    ctx.strokeStyle="#16806f";ctx.lineWidth=1.7;ctx.setLineDash([6,4]);ctx.beginPath();
-    if(preview.type==="compass")ctx.arc(a.x,a.y,r,0,Math.PI*2);
-    else {let end=endAngle<0?endAngle+Math.PI*2:endAngle;ctx.arc(a.x,a.y,r,0,end)}
-    ctx.stroke();ctx.setLineDash([]);
-    const ex=a.x+Math.cos(endAngle)*r,ey=a.y+Math.sin(endAngle)*r;
-    ctx.strokeStyle="#65727b";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(a.x+Math.cos(endAngle)*r*.48-9,a.y+Math.sin(endAngle)*r*.48-9);ctx.lineTo(ex,ey);ctx.stroke();
-    ctx.fillStyle="#253f52";ctx.beginPath();ctx.arc(a.x,a.y,4,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle="#d18a37";ctx.beginPath();ctx.arc(ex,ey,3.5,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle="#53636d";ctx.lineWidth=1;ctx.beginPath();ctx.arc(a.x,a.y,7,0,Math.PI*2);ctx.stroke();
+    const endAngle=Math.atan2(dy,dx),finish=endAngle<0?endAngle+Math.PI*2:endAngle;
+    if(preview.type==="compass"){
+     ctx.save();ctx.globalAlpha=.28;ctx.setLineDash([5,4]);ctx.strokeStyle="#16806f";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(a.x,a.y,len,0,Math.PI*2);ctx.stroke();ctx.restore();
+     drawCompassInstrument(ctx,a.x,a.y,len,endAngle,"#16806f",2);
+    }else{
+     ctx.strokeStyle="#16806f";ctx.lineWidth=1.7;ctx.setLineDash([6,4]);ctx.beginPath();ctx.arc(a.x,a.y,len,0,finish);ctx.stroke();ctx.setLineDash([]);
+     drawCompassInstrument(ctx,a.x,a.y,len,endAngle,"#16806f",2);
+    }
    }
    ctx.restore();
   }
@@ -117,7 +139,7 @@ export default function SmartClassroom(){
  };
  const end=()=>{if(draft){const {type,start,end}=draft,dx=end.x-start.x,dy=end.y-start.y,r=Math.hypot(dx,dy);setDraft(null);
    if(r<5){setNotice("যন্ত্রটি ব্যবহার করতে একটু দূর পর্যন্ত টেনে আঁকুন।");return}
-   if(type==="compass")setStrokes(v=>[...v,{type:"compass-circle",cx:start.x,cy:start.y,r,color,size}]);
+   if(type==="compass")setStrokes(v=>[...v,{type:"compass-circle",cx:start.x,cy:start.y,r,angle:Math.atan2(dy,dx),color,size}]);
    else if(type==="arc"){let finish=Math.atan2(dy,dx);if(finish<0)finish+=Math.PI*2;setStrokes(v=>[...v,{type:"compass-arc",cx:start.x,cy:start.y,r,start:0,end:finish,color,size}]);}
    else if(type==="angle")setStrokes(v=>[...v,{type:"angle",cx:start.x,cy:start.y,angle:Math.atan2(dy,dx),color,size}]);
    else setStrokes(v=>[...v,{type:"line",x:start.x,y:start.y,w:dx,h:dy,color,size}]);
