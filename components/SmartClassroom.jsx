@@ -154,7 +154,9 @@ export default function SmartClassroom(){
   if(value==="RCL"){setCalcExpression(v=>v+String(calcMemory));return}
   if(value==="STO"){try{setCalcMemory(evaluateScientificExpression(calcExpression,angleMode==="DEG"));setNotice("STO : বর্তমান ফলাফল মেমোরিতে সংরক্ষিত হয়েছে।")}catch(e){setNotice("আগে একটি সঠিক হিসাব করুন।")}return}
   if(value==="DEG"||value==="RAD"){setAngleMode(value);return}
-  if(value==="S⇔D"){try{setCalcResult(String(evaluateScientificExpression(calcExpression,angleMode==="DEG")))}catch(e){setCalcResult(e.message)}return}\n  if(value==="hyp"){setCalcHyp(v=>!v);return}\n  if(value==="ENG"){try{const n=evaluateScientificExpression(calcExpression,angleMode==="DEG");if(!n){setCalcResult("0");return}const exponent=Math.floor(Math.log10(Math.abs(n))/3)*3;setCalcResult((n/Math.pow(10,exponent)).toPrecision(8)+" × 10^"+exponent)}catch(e){setCalcResult(e.message)}return}
+  if(value==="S⇔D"){try{setCalcResult(String(evaluateScientificExpression(calcExpression,angleMode==="DEG")))}catch(e){setCalcResult(e.message)}return}
+  if(value==="hyp"){setCalcHyp(v=>!v);return}
+  if(value==="ENG"){try{const n=evaluateScientificExpression(calcExpression,angleMode==="DEG");if(!n){setCalcResult("0");return}const exponent=Math.floor(Math.log10(Math.abs(n))/3)*3;setCalcResult((n/Math.pow(10,exponent)).toPrecision(8)+" × 10^"+exponent)}catch(e){setCalcResult(e.message)}return}
   let token=value;
   if(calcShift){const map={"sin":"asin(","cos":"acos(","tan":"atan(","log":"10^(","ln":"exp(","x²":"sqrt(","x⁻¹":"^(-1)","x^":"^"};token=map[value]??value;setCalcShift(false)}
   else if(calcHyp){const map={"sin":"sinh(","cos":"cosh(","tan":"tanh("};token=map[value]??value;setCalcHyp(false)}
